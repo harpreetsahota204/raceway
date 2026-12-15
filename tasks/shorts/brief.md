@@ -18,7 +18,8 @@ Write a complete episode under `episodes/race/`:
 - `plan.yaml` — the shot plan, following the schema and style of
   `episodes/example/plan.yaml`.
 
-Before you write, read `episodes/example/plan.yaml` and `series/demo/series.yaml`
+Before you write, read `episodes/example/` — script, sources and plan: the
+shape and length band your answer must hit — and `series/demo/series.yaml`
 (the look, palette, cast and sets you must use).
 
 ## Hard rules

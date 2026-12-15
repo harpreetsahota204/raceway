@@ -23,8 +23,6 @@ def test_shorts_gate_passes_on_a_valid_episode(tmp_path: Path) -> None:
     config = race.RaceConfig(idea="the clockmaker's race", task=pack, models=("a", "b"))
     race.seed_workspace(config, workspace)
     shutil.copytree(workspace / "episodes" / "example", workspace / "episodes" / "race")
-    (workspace / "episodes" / "race" / "script.md").write_text("The clockmaker's race.\n")
-    (workspace / "episodes" / "race" / "sources.md").write_text("Invented for the example.\n")
 
     result = race.gate(workspace, pack)
     assert result.passed, result.detail

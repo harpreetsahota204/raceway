@@ -10,8 +10,9 @@ imports from it.
   dry-run by default, content-addressed cache, spend ledger, provider adapters.
 - `series/demo/` — the demo series: look, palette, banned list, cast and sets
   an episode inherits. Swap this for your own identity.
-- `episodes/example/` — a complete, valid ~29-second plan on the mock provider:
-  the reference a lane should imitate.
+- `episodes/example/` — a complete, valid ~29-second episode on the mock
+  provider (script, sources and plan): the reference a lane should imitate.
+  How the plan's blocks become image prompts: `../PROMPTS.md`.
 - `tests/` — the studio package's own suite (72 tests). The gate (`../gate.py`)
   runs the same validators the CLI does.
 
