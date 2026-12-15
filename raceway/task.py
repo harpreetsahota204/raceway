@@ -1,0 +1,179 @@
+"""Task packs: what a lane is asked to build and how the harness judges it.
+
+A task pack is a folder with a ``task.yaml`` and everything the lane needs:
+
+- ``brief.md`` — the locked brief both lanes receive on turn 1. Rendered with
+  ``idea``, ``budget`` and ``task`` filled in.
+- ``world/`` — seeded verbatim into every lane's workspace (the task's code,
+  fixtures and examples). Lanes work in a private copy, so they can't see the
+  pack's own brief or gate.
+- ``setup`` — shell commands run once in the workspace at seed time (installs,
+  downloads), before any model spend.
+- ``gate`` — named shell commands run in the workspace after every turn. A
+  lane passes the gate only when every command exits 0; their output is fed
+  back to the model on failure. Gate commands run harness-side (outside the
+  lane's sandbox) and get ``$RACEWAY_TASK`` pointing at the pack, so a pack
+  can ship its own checker without exposing it to the model.
+- ``artifacts`` — workspace-relative files shown side by side on the
+  comparison page.
+
+The engine (``raceway.race``) knows nothing about videos, episodes or word
+counts; a task pack is the whole task. Entry points: ``load_task``,
+``available_tasks``.
+"""
+
+from __future__ import annotations
+
+import contextlib
+from dataclasses import dataclass
+from pathlib import Path
+from string import Template
+
+import yaml
+
+TASK_FILE: str = "task.yaml"
+DEFAULT_BRIEF: str = "brief.md"
+DEFAULT_WORLD: str = "world"
+
+
+class TaskError(ValueError):
+    """Raised when a task pack is missing files or its task.yaml is malformed."""
+
+
+@dataclass(frozen=True)
+class GateCommand:
+    """One automatic check, run in the lane workspace after every turn.
+
+    Attributes:
+        name: short label for logs and the comparison page.
+        run: shell command; exit 0 passes. ``$RACEWAY_TASK`` points at the pack.
+    """
+
+    name: str
+    run: str
+
+
+@dataclass(frozen=True)
+class TaskPack:
+    """A validated task pack.
+
+    Attributes:
+        name: pack name, used in run records and defaults.
+        root: the pack's folder.
+        description: one line for ``raceway doctor`` and the README of record.
+        brief: path of the brief template.
+        world: path of the folder seeded into each lane workspace.
+        setup: shell commands run once in the workspace at seed time.
+        gate: the automatic checks, in order.
+        artifacts: workspace-relative files shown on the comparison page.
+    """
+
+    name: str
+    root: Path
+    description: str
+    brief: Path
+    world: Path
+    setup: tuple[str, ...]
+    gate: tuple[GateCommand, ...]
+    artifacts: tuple[str, ...]
+
+    def render_brief(self, idea: str, budget_usd: float) -> str:
+        """Renders the brief a lane receives on its first turn.
+
+        Args:
+            idea: the story or task idea, verbatim.
+            budget_usd: the lane's spend cap.
+
+        Returns:
+            The brief text.
+
+        Raises:
+            TaskError: the template uses a placeholder the engine doesn't fill
+                (``$`` followed by a name that isn't one of the three).
+        """
+        try:
+            return Template(self.brief.read_text()).substitute(
+                idea=idea, budget=f"${budget_usd:.2f}", task=self.name
+            )
+        except (KeyError, ValueError) as error:
+            raise TaskError(
+                f"{self.brief}: the brief template must only use $idea, $budget and $task "
+                f"placeholders ({error}); escape any other $ as $$"
+            ) from error
+
+
+def load_task(root: Path) -> TaskPack:
+    """Loads and validates a task pack from its folder.
+
+    Args:
+        root: the pack's folder, holding ``task.yaml``.
+
+    Returns:
+        The validated pack.
+
+    Raises:
+        TaskError: the pack is missing files or ``task.yaml`` is malformed.
+    """
+    root = root.resolve()
+    spec_path = root / TASK_FILE
+    if not spec_path.is_file():
+        raise TaskError(f"{root}: no {TASK_FILE}; a task pack needs one")
+    try:
+        spec = yaml.safe_load(spec_path.read_text())
+    except yaml.YAMLError as error:
+        raise TaskError(f"{spec_path} is not valid YAML: {error}") from error
+    if not isinstance(spec, dict):
+        raise TaskError(f"{spec_path}: expected a mapping at the top level")
+
+    description = str(spec.get("description", ""))
+    brief = root / str(spec.get("brief", DEFAULT_BRIEF))
+    world = root / str(spec.get("world", DEFAULT_WORLD))
+    setup = tuple(str(command) for command in spec.get("setup") or [])
+    gate = tuple(
+        GateCommand(name=str(command["name"]), run=str(command["run"]))
+        for command in spec.get("gate") or []
+    )
+    artifacts = tuple(str(item) for item in spec.get("artifacts") or [])
+
+    problems: list[str] = []
+    if not brief.is_file():
+        problems.append(f"brief template not found: {spec.get('brief', DEFAULT_BRIEF)}")
+    if not world.is_dir():
+        problems.append(f"world folder not found: {spec.get('world', DEFAULT_WORLD)}")
+    if not gate:
+        problems.append("gate: needs at least one command")
+    if not artifacts:
+        problems.append("artifacts: needs at least one workspace file to compare")
+    if problems:
+        raise TaskError(f"{root}: " + "; ".join(problems))
+
+    return TaskPack(
+        name=str(spec.get("name", root.name)),
+        root=root,
+        description=description,
+        brief=brief,
+        world=world,
+        setup=setup,
+        gate=gate,
+        artifacts=artifacts,
+    )
+
+
+def available_tasks(tasks_root: Path) -> list[TaskPack]:
+    """Loads every task pack under ``tasks/``, sorted by name.
+
+    Args:
+        tasks_root: the repo's ``tasks/`` folder.
+
+    Returns:
+        Valid packs only; broken packs are skipped (``doctor`` reports them).
+    """
+    if not tasks_root.is_dir():
+        return []
+    packs: list[TaskPack] = []
+    for child in sorted(tasks_root.iterdir()):
+        if child.is_dir() and (child / TASK_FILE).is_file():
+            # Never let one broken pack hide the rest.
+            with contextlib.suppress(TaskError):
+                packs.append(load_task(child))
+    return packs

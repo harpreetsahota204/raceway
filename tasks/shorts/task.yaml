@@ -1,0 +1,32 @@
+# The shorts task pack: race models on directing a short film.
+#
+# A lane receives the brief (brief.md), works in a private copy of world/, and
+# must pass both gate commands after every turn. Everything here runs on the
+# mock provider, so a race costs nothing but the models' own tokens.
+
+name: shorts
+description: >-
+  Write a sourced 30-second short-film episode (narration, sources, shot plan)
+  for the demo series, validated by the studio pipeline on the mock provider.
+
+brief: brief.md
+world: world
+
+# Run once in the lane workspace at seed time, before any model spend.
+setup:
+  - uv sync --frozen --quiet
+
+# Run in the lane workspace after every turn; all must exit 0 to pass.
+# $RACEWAY_TASK points at this pack. The gate's checks are the same ones a
+# human would run by hand: `uv run studio check` and a dry-run keyframe stage.
+gate:
+  - name: episode
+    run: uv run python "$RACEWAY_TASK/gate.py" check
+  - name: keyframes
+    run: uv run python "$RACEWAY_TASK/gate.py" keyframes
+
+# Workspace files shown side by side on the comparison page.
+artifacts:
+  - episodes/race/script.md
+  - episodes/race/sources.md
+  - episodes/race/plan.yaml

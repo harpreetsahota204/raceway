@@ -1,0 +1,60 @@
+# Demo: the example series bundled with the shorts task pack.
+# A series is a channel's identity — look, palette, cast, sets — shared by every
+# episode. This one is intentionally generic: swap it for your own and the task
+# pack keeps working. Runs entirely on the mock provider, so it costs nothing.
+
+# Character art for cut-out animation: flat cel shapes, bold uniform outlines,
+# one hard shadow tone, plain background. Image models draw characters only.
+look: >
+  2D cartoon character art for cut-out animation, flat cel style. Bold, clean, uniform dark
+  outlines (#222023), the same thick weight on every edge, inside and outside the figure. Flat
+  matte colour fills with exactly one hard-edged darker shadow tone per surface, lit from the
+  upper left: no gradients, no soft shading, no texture. Simplified, readable shapes with few
+  folds, and clearly separate shapes for head, torso, arms, hands and legs. Plain flat white
+  background. No text, no captions, no labels, no border.
+
+# For close shots: the setting becomes a separate, soft, heavily blurred layer.
+lens: >
+  This is a close shot, so the setting behind the figure is a separate, soft painted layer: a
+  few large simple shapes, heavily blurred as if shot with a long lens wide open, no outlines
+  and almost no detail, so the crisp flat character stands out against it.
+
+# Colour names a prompt may use; the prompt checker suggests these hex codes.
+palette:
+  rust: "#C1440E"
+  teal: "#1F7A70"
+  plum: "#6D3B5E"
+  charcoal: "#2B2B2B"
+
+# Never allowed in a character, set or shot block (lowercase).
+banned:
+  - glow orb
+  - lens flare
+  - purple gradient
+  - rim light
+  - halftone
+  - chibi
+  - photorealistic
+  - 3d render
+  - watermark
+
+# The example runs on the mock provider; a real channel points this at a priced model.
+models:
+  image:
+    provider: mock
+    model: mock-1
+
+cast:
+  narrator:
+    name: the narrator
+    # A neutral recurring presence: quiet, watchful, never the focus of the shot.
+    block: >
+      A tall, lean person in their thirties with light olive skin (#C8A48B), short dark curly
+      hair, round wire glasses, and a calm half-smile. A mustard (#C1440E) scarf looped once
+      over a charcoal (#2B2B2B) wool coat, hands usually in its pockets.
+
+sets:
+  canal: >
+    A narrow canal at dusk in an old city: brick bridges, warm lamplight, one moored barge.
+  study: >
+    A small cluttered study at night: one desk lamp, bookshelves, a window with rain outside.

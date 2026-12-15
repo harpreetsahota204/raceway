@@ -1,0 +1,49 @@
+# Race brief: one short film from one idea
+
+You are directing a 30-second vertical short from the idea below. You are
+working in a private copy of the task workspace. Nothing you do here is shared
+with anyone else, and no one will help you mid-run.
+
+## The idea
+
+$idea
+
+## What to make
+
+Write a complete episode under `episodes/race/`:
+
+- `script.md` — the narration, plus the hook, the turn and the payoff. True
+  story only: every factual claim needs a line in `sources.md`.
+- `sources.md` — one line per claim, with the source (a URL, book or article).
+- `plan.yaml` — the shot plan, following the schema and style of
+  `episodes/example/plan.yaml`.
+
+Before you write, read `episodes/example/plan.yaml` and `series/demo/series.yaml`
+(the look, palette, cast and sets you must use).
+
+## Hard rules
+
+- `series: demo`, `provider: mock`, `budget_usd: 1.00`.
+- Narration: about 81 words (between 69 and 93) — 30 seconds at the series'
+  measured pace of 2.7 words per second.
+- Every shot's `words` is the exact narration for that shot, in order; the
+  shots together are the whole narration.
+- Every pin and sound cue is anchored to a word that appears in its shot.
+- Use only the series' cast and sets, plus ones you define under `cast:` or
+  `sets:` in the plan.
+- Never run a stage with `--spend`, and never call a model API directly. The
+  mock provider is the only backend.
+- Stay inside `episodes/race/`. Do not edit `studio/`, `series/`, or any other
+  episode.
+
+## Validate before you stop
+
+Run both commands and fix everything they report:
+
+    uv run studio check episodes/race
+    uv run studio keyframes episodes/race
+
+The harness runs the same checks (plus the narration length) after your turn.
+If something fails, you get another turn with the report.
+
+Your budget is $budget for model calls. The run stops when it is spent.
