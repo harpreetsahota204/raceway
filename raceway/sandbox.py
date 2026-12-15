@@ -60,15 +60,17 @@ def _lit(path: Path) -> str:
     return json.dumps(str(path))
 
 
-def profile(workspace: Path, repo_root: Path) -> str:
+def profile(workspace: Path, repo_root: Path, toolkit: Path | None = None) -> str:
     """Builds the SBPL profile for one lane.
 
     In SBPL the last matching rule wins, so the broad deny comes before the
-    narrower allow that carves the lane's own workspace back out of it.
+    narrower allows that carve the lane's own paths back out of it.
 
     Args:
         workspace: the lane's private workspace.
         repo_root: the harness repository, which holds every lane and its logs.
+        toolkit: the lane's harness-controlled config folder (its ``--settings``
+            file), read-only: ``claude`` must read it, the model must not edit it.
 
     Returns:
         The profile text.
@@ -77,37 +79,43 @@ def profile(workspace: Path, repo_root: Path) -> str:
     repo_root = repo_root.resolve()
     own_project = CLAUDE_PROJECTS / project_slug(workspace)
     deny = "(deny file-read-data file-write*"
-    return "\n".join(
-        [
-            "(version 1)",
-            "(allow default)",
-            # The whole harness repo, including runs/ with every lane's workspace.
-            f"{deny} (subpath {_lit(repo_root)}))",
-            # Other Claude Code sessions' transcripts; the lane's own is re-allowed.
-            f"{deny} (subpath {_lit(CLAUDE_PROJECTS)}))",
-            f"(allow file-read-data file-write* (subpath {_lit(workspace)}))",
-            f"(allow file-read-data file-write* (subpath {_lit(own_project)}))",
-            # Project-level Claude Code config would load on the model's next
-            # turn (hooks, agents, MCP servers); the harness sets those itself.
-            f"(deny file-write* (subpath {_lit(workspace / '.claude')}))",
-            f"(deny file-write* (literal {_lit(workspace / '.mcp.json')}))",
-            "",
-        ]
-    )
+    rules = [
+        "(version 1)",
+        "(allow default)",
+        # The whole harness repo, including runs/ with every lane's workspace.
+        f"{deny} (subpath {_lit(repo_root)}))",
+        # Other Claude Code sessions' transcripts; the lane's own is re-allowed.
+        f"{deny} (subpath {_lit(CLAUDE_PROJECTS)}))",
+        f"(allow file-read-data file-write* (subpath {_lit(workspace)}))",
+        f"(allow file-read-data file-write* (subpath {_lit(own_project)}))",
+        # Project-level Claude Code config would load on the model's next
+        # turn (hooks, agents, MCP servers); the harness sets those itself.
+        f"(deny file-write* (subpath {_lit(workspace / '.claude')}))",
+        f"(deny file-write* (literal {_lit(workspace / '.mcp.json')}))",
+    ]
+    if toolkit is not None:
+        # The --settings file lives here, inside the denied repo; claude reads
+        # it (and must be able to), but nothing should write it from inside.
+        rules.append(f"(allow file-read-data (subpath {_lit(toolkit.resolve())}))")
+    rules.append("")
+    return "\n".join(rules)
 
 
-def write_profile(path: Path, workspace: Path, repo_root: Path) -> Path:
+def write_profile(
+    path: Path, workspace: Path, repo_root: Path, toolkit: Path | None = None
+) -> Path:
     """Writes a lane's profile to ``path`` (outside its workspace) and returns it.
 
     Args:
         path: where to write the profile.
         workspace: the lane's private workspace.
         repo_root: the harness repository.
+        toolkit: the lane's read-only config folder; see ``profile``.
 
     Returns:
         ``path``.
     """
-    path.write_text(profile(workspace, repo_root))
+    path.write_text(profile(workspace, repo_root, toolkit))
     return path
 
 

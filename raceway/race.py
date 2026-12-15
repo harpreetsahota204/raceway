@@ -947,7 +947,9 @@ def run(config: RaceConfig) -> list[LaneResult]:
         lane_dir = race_dir / "lanes" / contender.name
         workspace = lane_dir / "workspace"
         seed_workspace(config, workspace)
-        sandbox.write_profile(lane_dir / "sandbox.sb", workspace, config.repo_root)
+        sandbox.write_profile(
+            lane_dir / "sandbox.sb", workspace, config.repo_root, lane_dir / "toolkit"
+        )
 
     # Abort cleanly instead of dying with claude processes still running: they
     # run in their own sessions, so a signal to the harness never reaches them.
