@@ -79,25 +79,59 @@ def cmd_doctor(args: argparse.Namespace) -> None:
           f"{args.task} --models <a>,<b> --budget 1 --yes")
 
 
+def _parse_vars(pairs: list[str], task) -> dict[str, str]:
+    """Turns ``--var name=value`` flags into a dict, rejecting unknown names.
+
+    Args:
+        pairs: raw ``name=value`` strings from the command line.
+        task: the task pack whose declared vars are being overridden.
+
+    Returns:
+        The override mapping.
+
+    Raises:
+        SystemExit: a pair is malformed or names an undeclared var.
+    """
+    declared = {name for name, _ in task.vars}
+    overrides: dict[str, str] = {}
+    for pair in pairs:
+        name, separator, value = pair.partition("=")
+        if not separator or not name.strip():
+            sys.exit(f"--var expects name=value, got {pair!r}")
+        if name.strip() not in declared:
+            sys.exit(
+                f"task {task.name!r} declares no var {name.strip()!r} "
+                f"(declared: {', '.join(sorted(declared)) or 'none'})"
+            )
+        overrides[name.strip()] = value
+    return overrides
+
+
 def cmd_run(args: argparse.Namespace) -> None:
     """Runs the race and prints each lane's outcome and the report path."""
     models = tuple(model.strip() for model in args.models.split(",") if model.strip())
     if len(models) < 2:
         sys.exit("--models needs at least two comma-separated model ids")
 
+    task = resolve_task(args.task)
+    idea = Path(args.idea_file).read_text().strip() if args.idea_file else args.idea
+    if not idea:
+        sys.exit("the idea is empty")
+
     total = args.budget * len(models)
     if total > CONFIRM_ABOVE_USD and not args.yes:
         sys.exit(f"{len(models)} lanes at ${args.budget:.2f} = ${total:.2f}; re-run with --yes")
 
     config = race.RaceConfig(
-        idea=args.idea,
-        task=resolve_task(args.task),
+        idea=idea,
+        task=task,
         models=models,
         budget_usd=args.budget,
         max_turns=args.max_turns,
         run_id=args.run_id or datetime.now().strftime("race-%Y%m%d-%H%M%S"),
         serial=args.serial,
         wall_cap_s=args.wall_cap,
+        task_vars=_parse_vars(args.var or [], task),
         repo_root=REPO_ROOT,
         runs_root=RUNS_ROOT,
     )
@@ -133,6 +167,7 @@ def cmd_compare(args: argparse.Namespace) -> None:
         budget_usd=float(record["budget_usd"]),
         max_turns=int(record["max_turns"]),
         run_id=run_dir.name,
+        task_vars=dict(record.get("task_vars") or {}),
         runs_root=run_dir.parent,
     )
     results = [race.LaneResult(**row) for row in rows]
@@ -151,7 +186,12 @@ def build_parser() -> argparse.ArgumentParser:
     doctor.set_defaults(handler=cmd_doctor)
 
     run_cmd = commands.add_parser("run", help="race models on one idea")
-    run_cmd.add_argument("idea", help="the idea, verbatim")
+    run_cmd.add_argument(
+        "idea", nargs="?", help="the idea, verbatim (or give it with --idea-file)"
+    )
+    run_cmd.add_argument(
+        "--idea-file", help="read the idea from a file, for long briefs and directions"
+    )
     run_cmd.add_argument(
         "--models",
         required=True,
@@ -167,6 +207,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--max-turns", type=int, default=race.DEFAULT_MAX_TURNS, help="turns per lane"
     )
     run_cmd.add_argument("--run-id", help="output folder name under runs/ (default: timestamp)")
+    run_cmd.add_argument(
+        "--var",
+        action="append",
+        metavar="NAME=VALUE",
+        help="override a task var, e.g. --var seconds=100 (repeatable)",
+    )
     run_cmd.add_argument("--serial", action="store_true", help="run lanes one at a time")
     run_cmd.add_argument(
         "--wall-cap", type=float, default=race.DEFAULT_WALL_CAP_S, help="wall-clock cap per lane"

@@ -89,6 +89,11 @@ task-specific judgement lives.
 To race models on your own task: copy the folder, rewrite `brief.md` and the
 gate commands, and run with `--task <name>`. No engine code changes.
 
+Declared `vars:` (e.g. `seconds: "30"`) fill placeholders in the brief and
+reach the gate commands as `$RACEWAY_VAR_<NAME>`; override them per run with
+`--var seconds=100`. Long ideas and directions go in a file: `--idea-file
+direction.md`. `tasks/shorts/ideas.md` has starter ideas.
+
 ## Fairness rules
 
 - Identical starter: every lane's workspace is copied from the same `world/`

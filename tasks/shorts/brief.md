@@ -1,8 +1,8 @@
 # Race brief: one short film from one idea
 
-You are directing a 30-second vertical short from the idea below. You are
-working in a private copy of the task workspace. Nothing you do here is shared
-with anyone else, and no one will help you mid-run.
+You are directing a vertical short from the idea below. You are working in a
+private copy of the task workspace. Nothing you do here is shared with anyone
+else, and no one will help you mid-run.
 
 ## The idea
 
@@ -25,8 +25,9 @@ shape and length band your answer must hit — and `series/demo/series.yaml`
 ## Hard rules
 
 - `series: demo`, `provider: mock`, `budget_usd: 1.00`.
-- Narration: about 81 words (between 69 and 93) — 30 seconds at the series'
-  measured pace of 2.7 words per second.
+- Narration length: $seconds seconds at the series' measured pace of 2.7 words
+  per second (compute the word count yourself; the harness rejects narration
+  more than 15 percent off that length).
 - Every shot's `words` is the exact narration for that shot, in order; the
   shots together are the whole narration.
 - Every pin and sound cue is anchored to a word that appears in its shot.

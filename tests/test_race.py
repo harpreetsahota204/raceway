@@ -99,6 +99,16 @@ def test_gate_reports_a_missing_binary(tmp_path: Path) -> None:
     assert "`gone` failed" in result.detail
 
 
+def test_gate_exposes_task_vars_as_environment(tmp_path: Path) -> None:
+    """A run's var overrides reach the gate commands as RACEWAY_VAR_*."""
+    pack = pack_with(
+        vars=(("seconds", "30"),),
+        gate=(GateCommand(name="var", run='test "$RACEWAY_VAR_SECONDS" = "100"'),),
+    )
+    assert race.gate(tmp_path, pack, {"seconds": "100"}).passed
+    assert not race.gate(tmp_path, pack, {}).passed  # the pack default is 30
+
+
 def test_run_lane_stops_when_the_gate_passes(tmp_path: Path) -> None:
     """One turn that satisfies the gate ends the lane and writes its records."""
     config = config_with(tmp_path)

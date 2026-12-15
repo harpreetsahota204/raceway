@@ -4,7 +4,7 @@ Two subcommands, wired up in ``task.yaml``; both run in the lane workspace and
 must exit 0 for the lane to pass:
 
 - ``gate.py check`` — the episode exists, parses, names the demo series and the
-  mock provider, fits the 30-second word band, and loads against its series.
+  mock provider, fits the word band, and loads against its series.
 - ``gate.py keyframes`` — the studio pipeline assembles and checks every
   keyframe prompt (dry run on the mock provider; nothing is spent).
 
@@ -16,6 +16,7 @@ length, not the plan's structure.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -34,8 +35,10 @@ SERIES_ROOT = Path("series")
 SERIES = "demo"
 PROVIDER = "mock"
 
-# The brief promises 30 seconds at 2.7 words per second, ±15%.
-SECONDS = 30.0
+# The brief promises this many seconds at 2.7 words per second, ±15%. The
+# engine passes the task pack's vars as RACEWAY_VAR_*; `seconds` is the one
+# var this pack declares.
+SECONDS = float(os.environ.get("RACEWAY_VAR_SECONDS", "30"))
 WORDS_PER_SECOND = 2.7
 TOLERANCE = 0.15
 

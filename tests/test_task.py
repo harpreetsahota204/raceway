@@ -55,11 +55,20 @@ def test_loads_the_bundled_shorts_pack() -> None:
 def test_brief_renders_placeholders(tmp_path: Path) -> None:
     """The engine's three placeholders are filled; the pack's text is kept."""
     pack = load_task(_write_pack(tmp_path, {}))
-    text = pack.render_brief("A clockmaker's race", 1.5)
+    text = pack.render_brief("A clockmaker's race", 1.5, {})
     assert "A clockmaker's race" in text
     assert "$1.50" in text
     assert "demo" in text
     assert "$idea" not in text
+
+
+def test_vars_flow_into_the_brief_and_override_per_run(tmp_path: Path) -> None:
+    """Declared vars render from pack defaults, and a run's override wins."""
+    root = _write_pack(tmp_path, {"vars": {"seconds": "30", "words": "81"}})
+    (root / "brief.md").write_text("$seconds seconds, about $words words")
+    pack = load_task(root)
+    assert pack.render_brief("i", 1.0, {}) == "30 seconds, about 81 words"
+    assert pack.render_brief("i", 1.0, {"seconds": "100"}) == "100 seconds, about 81 words"
 
 
 def test_brief_rejects_unknown_placeholders(tmp_path: Path) -> None:
@@ -68,7 +77,7 @@ def test_brief_rejects_unknown_placeholders(tmp_path: Path) -> None:
     (root / "brief.md").write_text("Hello $words")
     pack = load_task(root)
     with pytest.raises(TaskError, match="only use \\$idea"):
-        pack.render_brief("idea", 1.0)
+        pack.render_brief("idea", 1.0, {})
 
 
 def test_missing_brief_is_a_task_error(tmp_path: Path) -> None:

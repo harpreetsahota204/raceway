@@ -16,6 +16,9 @@ A task pack is a folder with a ``task.yaml`` and everything the lane needs:
   can ship its own checker without exposing it to the model.
 - ``artifacts`` — workspace-relative files shown side by side on the
   comparison page.
+- ``vars`` — placeholder defaults the brief may use (e.g. ``seconds: 30``);
+  a run overrides them per race, and the gate reads them as
+  ``$RACEWAY_VAR_<NAME>``.
 
 The engine (``raceway.race``) knows nothing about videos, episodes or word
 counts; a task pack is the whole task. Entry points: ``load_task``,
@@ -66,6 +69,7 @@ class TaskPack:
         setup: shell commands run once in the workspace at seed time.
         gate: the automatic checks, in order.
         artifacts: workspace-relative files shown on the comparison page.
+        vars: placeholder defaults the brief may use; a run can override them.
     """
 
     name: str
@@ -76,29 +80,35 @@ class TaskPack:
     setup: tuple[str, ...]
     gate: tuple[GateCommand, ...]
     artifacts: tuple[str, ...]
+    vars: tuple[tuple[str, str], ...] = ()
 
-    def render_brief(self, idea: str, budget_usd: float) -> str:
+    def render_brief(self, idea: str, budget_usd: float, overrides: dict[str, str]) -> str:
         """Renders the brief a lane receives on its first turn.
 
         Args:
             idea: the story or task idea, verbatim.
             budget_usd: the lane's spend cap.
+            overrides: per-run values for the pack's vars (``{"seconds": "100"}``).
 
         Returns:
             The brief text.
 
         Raises:
-            TaskError: the template uses a placeholder the engine doesn't fill
-                (``$`` followed by a name that isn't one of the three).
+            TaskError: the template uses a placeholder that is neither an
+                engine value nor a declared var.
         """
+        # Declared vars, with the run's overrides on top; unknown overrides are
+        # ignored here and rejected by the CLI, which knows the declared set.
+        values = dict(self.vars) | overrides
         try:
             return Template(self.brief.read_text()).substitute(
-                idea=idea, budget=f"${budget_usd:.2f}", task=self.name
+                idea=idea, budget=f"${budget_usd:.2f}", task=self.name, **values
             )
         except (KeyError, ValueError) as error:
+            declared = ", ".join(f"${name}" for name in values) or "(none)"
             raise TaskError(
-                f"{self.brief}: the brief template must only use $idea, $budget and $task "
-                f"placeholders ({error}); escape any other $ as $$"
+                f"{self.brief}: the brief template may only use $idea, $budget, $task and the "
+                f"pack's declared vars {declared} ({error}); escape any other $ as $$"
             ) from error
 
 
@@ -134,6 +144,10 @@ def load_task(root: Path) -> TaskPack:
         for command in spec.get("gate") or []
     )
     artifacts = tuple(str(item) for item in spec.get("artifacts") or [])
+    raw_vars = spec.get("vars") or {}
+    if not isinstance(raw_vars, dict):
+        raise TaskError(f"{spec_path}: vars must be a mapping of name to default value")
+    vars = tuple((str(name), str(value)) for name, value in raw_vars.items())
 
     problems: list[str] = []
     if not brief.is_file():
@@ -156,6 +170,7 @@ def load_task(root: Path) -> TaskPack:
         setup=setup,
         gate=gate,
         artifacts=artifacts,
+        vars=vars,
     )
 
 

@@ -126,6 +126,7 @@ class RaceConfig:
         run_id: folder name under ``runs/``.
         serial: run lanes one after another instead of in parallel.
         wall_cap_s: wall-clock cap per lane.
+        task_vars: per-run values for the task pack's vars.
         repo_root: the raceway repository.
         runs_root: where run folders are written.
     """
@@ -138,6 +139,7 @@ class RaceConfig:
     run_id: str = ""
     serial: bool = False
     wall_cap_s: float = DEFAULT_WALL_CAP_S
+    task_vars: dict[str, str] = field(default_factory=dict)
     repo_root: Path = Path(__file__).resolve().parents[1]
     runs_root: Path = Path(__file__).resolve().parents[1] / "runs"
 
@@ -265,12 +267,12 @@ def brief(config: RaceConfig) -> str:
         config: the race settings.
 
     Returns:
-        The brief text, with the idea, budget and task name filled in.
+        The brief text, with the idea, budget, task name and vars filled in.
     """
-    return config.task.render_brief(config.idea, config.budget_usd)
+    return config.task.render_brief(config.idea, config.budget_usd, config.task_vars)
 
 
-def gate(workspace: Path, task: TaskPack) -> GateResult:
+def gate(workspace: Path, task: TaskPack, overrides: dict[str, str] | None = None) -> GateResult:
     """Runs the task pack's gate commands in a lane workspace.
 
     The checks are whatever the task pack declares; the harness only runs them
@@ -280,6 +282,8 @@ def gate(workspace: Path, task: TaskPack) -> GateResult:
     Args:
         workspace: the lane's workspace.
         task: the task pack.
+        overrides: per-run var values, exposed to gate commands as
+            ``$RACEWAY_VAR_<NAME>`` (defaults come from the pack).
 
     Returns:
         The gate report.
@@ -289,6 +293,8 @@ def gate(workspace: Path, task: TaskPack) -> GateResult:
     # every command; the workspace's own venv is what the commands should use.
     env = {key: value for key, value in os.environ.items() if key != "VIRTUAL_ENV"}
     env["RACEWAY_TASK"] = str(task.root)
+    for name, value in (dict(task.vars) | (overrides or {})).items():
+        env[f"RACEWAY_VAR_{name.upper()}"] = value
     for command in task.gate:
         try:
             proc = subprocess.run(
@@ -488,7 +494,7 @@ def run_lane(
         wall_cap=config.wall_cap_s if wall_cap_s is None else wall_cap_s,
         started=now,
     )
-    check = gate_fn or (lambda workspace: gate(workspace, config.task))
+    check = gate_fn or (lambda workspace: gate(workspace, config.task, config.task_vars))
     gate_result = GateResult(False, "not checked yet")
     stop_reason: StopReason = "max_turns"
     turns = 0
@@ -927,6 +933,7 @@ def run(config: RaceConfig) -> list[LaneResult]:
                 "models": list(config.models),
                 "budget_usd": config.budget_usd,
                 "max_turns": config.max_turns,
+                "task_vars": config.task_vars,
                 "started": datetime.now(UTC).isoformat(timespec="seconds"),
             },
             indent=2,

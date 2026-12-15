@@ -12,6 +12,11 @@ description: >-
 brief: brief.md
 world: world
 
+# Placeholders the brief may use; override per run with --var seconds=100.
+# The gate reads them as $RACEWAY_VAR_SECONDS.
+vars:
+  seconds: "30"
+
 # Run once in the lane workspace at seed time, before any model spend.
 setup:
   - uv sync --frozen --quiet
