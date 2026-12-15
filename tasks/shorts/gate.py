@@ -1,12 +1,10 @@
 """The shorts task pack's gate: what the harness checks after every lane turn.
 
-Two subcommands, wired up in ``task.yaml``; both run in the lane workspace and
+One subcommand, wired up in ``task.yaml``; it runs in the lane workspace and
 must exit 0 for the lane to pass:
 
-- ``gate.py check`` — the episode exists, parses, names the demo series and the
-  mock provider, fits the word band, and loads against its series.
-- ``gate.py keyframes`` — the studio pipeline assembles and checks every
-  keyframe prompt (dry run on the mock provider; nothing is spent).
+- ``gate.py check`` — the episode exists, parses, names the demo series, fits
+  the word band, and loads against its series (schema, sets, cast, sheets).
 
 Everything here could be done by a human with ``uv run studio ...``; the gate
 just runs it every turn and reports failures back to the model. The word band
@@ -26,14 +24,11 @@ sys.path.insert(0, str(Path.cwd()))
 
 import yaml  # noqa: E402
 from studio.episode import load_episode  # noqa: E402
-from studio.keyframes import run_keyframes  # noqa: E402
-from studio.providers.mock import MockProvider  # noqa: E402
 from studio.words import tokenize  # noqa: E402
 
 EPISODE = Path("episodes/race")
 SERIES_ROOT = Path("series")
 SERIES = "demo"
-PROVIDER = "mock"
 
 # The brief promises this many seconds at 2.7 words per second, ±15%. The
 # engine passes the task pack's vars as RACEWAY_VAR_*; `seconds` is the one
@@ -73,8 +68,6 @@ def check() -> None:
     if plan is not None:
         if plan.get("series") != SERIES:
             problems.append(f"series must be {SERIES!r}, got {plan.get('series')!r}")
-        if plan.get("provider") != PROVIDER:
-            problems.append(f"provider must be {PROVIDER!r}, got {plan.get('provider')!r}")
         problems += _length_problems(plan)
 
     if problems:
@@ -86,7 +79,7 @@ def check() -> None:
         load_episode(EPISODE, SERIES_ROOT)
     except Exception as error:  # EpisodeError or a schema error, which names fields
         fail(f"the plan does not load against its series: {str(error)[:1500]}")
-    print("ok: episode exists, names the demo series and mock provider, and fits the word band")
+    print(f"ok: episode exists, names the demo series, and fits the {SECONDS:.0f}-second word band")
 
 
 def _length_problems(plan: dict) -> list[str]:
@@ -122,35 +115,10 @@ def _length_problems(plan: dict) -> list[str]:
     return []
 
 
-def keyframes() -> None:
-    """Assembles and checks every keyframe prompt on the mock provider (dry run)."""
-    try:
-        episode = load_episode(EPISODE, SERIES_ROOT)
-    except Exception as error:  # EpisodeError or a schema error, which names fields
-        fail(f"cannot load the episode: {str(error)[:1500]}")
-
-    # Same backends the studio CLI would use. A dry run writes no outputs and
-    # appends no ledger entries, so these paths are never created.
-    from studio.cache import Cache
-    from studio.ledger import Ledger
-
-    report = run_keyframes(
-        episode, MockProvider(), Cache(Path("cache")), Ledger(EPISODE / "ledger.jsonl"), spend=False
-    )
-    errors = [f"{item}: {issue.message}" for item, issue in report.issues if issue.level == "error"]
-    if errors or report.has_errors:
-        for error in errors or ["the keyframe stage reported errors (see its output above)"]:
-            print(f"FAIL {error}")
-        raise SystemExit(1)
-    print(f"ok: {len(report.rows)} keyframe prompts assembled and checked (mock, dry run)")
-
-
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "check":
         check()
-    elif command == "keyframes":
-        keyframes()
     else:
-        print("usage: gate.py check | gate.py keyframes")
+        print("usage: gate.py check")
         raise SystemExit(2)

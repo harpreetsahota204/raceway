@@ -23,12 +23,10 @@ setup:
 
 # Run in the lane workspace after every turn; all must exit 0 to pass.
 # $RACEWAY_TASK points at this pack. The gate's checks are the same ones a
-# human would run by hand: `uv run studio check` and a dry-run keyframe stage.
+# human would run by hand: `uv run studio check`.
 gate:
   - name: episode
     run: uv run python "$RACEWAY_TASK/gate.py" check
-  - name: keyframes
-    run: uv run python "$RACEWAY_TASK/gate.py" keyframes
 
 # Workspace files shown side by side on the comparison page.
 artifacts:

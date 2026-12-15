@@ -24,7 +24,7 @@ shape and length band your answer must hit — and `series/demo/series.yaml`
 
 ## Hard rules
 
-- `series: demo`, `provider: mock`, `budget_usd: 1.00`.
+- `series: demo`, `budget_usd: 1.00`.
 - Narration length: $seconds seconds at the series' measured pace of 2.7 words
   per second (compute the word count yourself; the harness rejects narration
   more than 15 percent off that length).
@@ -33,17 +33,14 @@ shape and length band your answer must hit — and `series/demo/series.yaml`
 - Every pin and sound cue is anchored to a word that appears in its shot.
 - Use only the series' cast and sets, plus ones you define under `cast:` or
   `sets:` in the plan.
-- Never run a stage with `--spend`, and never call a model API directly. The
-  mock provider is the only backend.
 - Stay inside `episodes/race/`. Do not edit `studio/`, `series/`, or any other
   episode.
 
 ## Validate before you stop
 
-Run both commands and fix everything they report:
+Run this and fix everything it reports:
 
     uv run studio check episodes/race
-    uv run studio keyframes episodes/race
 
 The harness runs the same checks (plus the narration length) after your turn.
 If something fails, you get another turn with the report.

@@ -48,7 +48,7 @@ def test_loads_the_bundled_shorts_pack() -> None:
     pack = load_task(REPO_ROOT / "tasks" / "shorts")
     assert pack.name == "shorts"
     assert pack.world.is_dir()
-    assert [command.name for command in pack.gate] == ["episode", "keyframes"]
+    assert [command.name for command in pack.gate] == ["episode"]
     assert "episodes/race/plan.yaml" in pack.artifacts
 
 

@@ -1,10 +1,10 @@
 # Demo: the example series bundled with the shorts task pack.
 # A series is a channel's identity — look, palette, cast, sets — shared by every
 # episode. This one is intentionally generic: swap it for your own and the task
-# pack keeps working. Runs entirely on the mock provider, so it costs nothing.
+# pack keeps working.
 
 # Character art for cut-out animation: flat cel shapes, bold uniform outlines,
-# one hard shadow tone, plain background. Image models draw characters only.
+# one hard shadow tone, plain background.
 look: >
   2D cartoon character art for cut-out animation, flat cel style. Bold, clean, uniform dark
   outlines (#222023), the same thick weight on every edge, inside and outside the figure. Flat
@@ -25,24 +25,6 @@ palette:
   teal: "#1F7A70"
   plum: "#6D3B5E"
   charcoal: "#2B2B2B"
-
-# Never allowed in a character, set or shot block (lowercase).
-banned:
-  - glow orb
-  - lens flare
-  - purple gradient
-  - rim light
-  - halftone
-  - chibi
-  - photorealistic
-  - 3d render
-  - watermark
-
-# The example runs on the mock provider; a real channel points this at a priced model.
-models:
-  image:
-    provider: mock
-    model: mock-1
 
 cast:
   narrator:

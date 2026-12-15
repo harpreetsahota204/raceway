@@ -25,19 +25,14 @@ def test_lookups_resolve_series_and_episode_ids(
     make_episode: MakeEpisode, plan_data: dict[str, JSONValue], tmp_path: Path
 ) -> None:
     """Series cast sheets resolve against the series folder, episode cast against the episode."""
-    plan_data["cast"] = {
-        "rosa": {"name": "Rosa", "block": "A baker.", "sheet": "rosa.png", "references": ["r.jpg"]}
-    }
+    plan_data["cast"] = {"rosa": {"name": "Rosa", "block": "A baker.", "sheet": "rosa.png"}}
     _png(tmp_path / "episodes" / "ep" / "rosa.png")
-    _png(tmp_path / "episodes" / "ep" / "r.jpg")
     episode = make_episode()
 
     ian, ian_sheet = episode.cast_member("ian")
     rosa, rosa_sheet = episode.cast_member("rosa")
     assert ian.name == "Ian" and ian_sheet == episode.series_dir / "cast" / "ian.png"
     assert rosa.name == "Rosa" and rosa_sheet == episode.root / "rosa.png"
-    assert episode.cast_references("rosa") == (episode.root / "r.jpg",)
-    assert episode.cast_references("ian") == ()
     assert episode.set_sentence("bar") == "A brasserie at night."
     assert [ref.id for ref in episode.pins()] == ["S1.1", "S1.2", "S2.1", "S3.1"]
 
@@ -49,13 +44,9 @@ def test_lookups_resolve_series_and_episode_ids(
         (lambda plan, series: plan["takes"][1]["shots"][0].update(cast=["zed"]), "unknown cast"),
         (lambda plan, series: plan.update(sets={"bar": "Another bar."}), "set ids defined in both"),
         (lambda plan, series: plan.update(series="missing"), "has no series.yaml"),
-        (
-            lambda plan, series: series["cast"]["ian"].update(references=["me.png"]),
-            "cast ian: no file .*me.png",
-        ),
         (lambda plan, series: series["cast"]["ian"].update(sheet="gone.png"), "no file"),
     ],
-    ids=["unknown-set", "unknown-cast", "id-clash", "missing-series", "no-reference", "no-sheet"],
+    ids=["unknown-set", "unknown-cast", "id-clash", "missing-series", "no-sheet"],
 )
 def test_broken_references_are_rejected(
     make_episode: MakeEpisode,
@@ -79,26 +70,10 @@ def test_pin_cast_must_come_from_the_shot(
         make_episode()
 
 
-def test_series_rejects_bad_palette_and_banned_case(
+def test_series_rejects_a_bad_palette(
     make_episode: MakeEpisode, series_data: dict[str, JSONValue]
 ) -> None:
-    """Palette entries must be hex codes; banned phrases must be lowercase to match."""
+    """Palette entries must be ``#RRGGBB`` hex codes; the renderer depends on them."""
     series_data["palette"] = {"teal": "tealish"}
     with pytest.raises(ValidationError, match="#RRGGBB"):
         make_episode()
-    series_data["palette"] = {}
-    series_data["banned"] = ["Lens Flare"]
-    with pytest.raises(ValidationError, match="lowercase"):
-        make_episode()
-
-
-def test_text_model_is_used_only_without_references(
-    make_episode: MakeEpisode, series_data: dict[str, JSONValue]
-) -> None:
-    """A frame with reference pictures uses ``model``; one without uses ``text_model``."""
-    series_data["models"]["image"]["text_model"] = "mock-text"
-    choice = make_episode().series.models.image
-    assert (choice.model_for(2), choice.model_for(0)) == ("mock-1", "mock-text")
-
-    del series_data["models"]["image"]["text_model"]
-    assert make_episode().series.models.image.model_for(0) == "mock-1"

@@ -70,11 +70,6 @@ class Episode:
         member, base = self._declared(cast_id)
         return member, (base / member.sheet if member.sheet else None)
 
-    def cast_references(self, cast_id: str) -> tuple[Path, ...]:
-        """Returns absolute paths of a character's likeness pictures, in declared order."""
-        member, base = self._declared(cast_id)
-        return tuple(base / reference for reference in member.references)
-
     def _declared(self, cast_id: str) -> tuple[CastMember, Path]:
         """Returns a character and the folder its file paths are relative to."""
         if cast_id in self.plan.cast:
@@ -140,10 +135,9 @@ def load_episode(root: Path, series_root: Path) -> Episode:
     declared = [(cast_id, member, root) for cast_id, member in plan.cast.items()]
     declared += [(cast_id, member, series_dir) for cast_id, member in series.cast.items()]
     problems += [
-        f"cast {cast_id}: no file {base / name}"
+        f"cast {cast_id}: no file {base / member.sheet}"
         for cast_id, member, base in declared
-        for name in ([member.sheet] if member.sheet else []) + member.references
-        if not (base / name).is_file()
+        if member.sheet and not (base / member.sheet).is_file()
     ]
     if problems:
         raise EpisodeError("; ".join(problems))

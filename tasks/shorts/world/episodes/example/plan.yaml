@@ -1,6 +1,6 @@
-# example: a ~29-second episode that exercises every stage on the free mock
-# provider, and doubles as the reference a lane should imitate: same series,
-# same length band the brief asks for, every anchor word inside its shot.
+# example: a ~29-second episode that exercises every stage for free, and
+# doubles as the reference a lane should imitate: same series, same length
+# band the brief asks for, every anchor word inside its shot.
 #
 # Narration (77 words, ~29 s at 2.7 words/second):
 #   A clockmaker in the old city promised a watch that never lost time. But the
@@ -12,7 +12,6 @@
 
 series: demo
 budget_usd: 1.00
-provider: mock  # pinned so a stray --spend can't reach a paid backend
 lead_in: 0.3
 tail: 1.0
 

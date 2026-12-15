@@ -75,8 +75,6 @@ SERIES: dict[str, JSONValue] = {
     "look": "Flat ink look. No text.",
     "lens": "Soft blurred background.",
     "palette": {"teal": "#2EC4B6", "orange": "#E2571F"},
-    "banned": ["lens flare"],
-    "models": {"image": {"provider": "mock", "model": "mock-1"}},
     "cast": {
         "ian": {"name": "Ian", "block": "A man in his late twenties.", "sheet": "cast/ian.png"}
     },

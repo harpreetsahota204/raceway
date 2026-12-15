@@ -172,9 +172,6 @@ class Plan(_Strict):
         fps: frame rate, locked per series.
         size: ``[width, height]`` in pixels.
         budget_usd: hard cap on model spend for the episode (enforced by the gateway).
-        provider: overrides the series' image provider for this episode only.
-            The smoke episode sets ``mock`` so a stray ``--spend`` can't reach a
-            paid backend; ``None`` uses the series' choice.
         lead_in: seconds of picture before the voice starts.
         tail: seconds of picture after the last word.
         cast: characters that appear only in this episode, by id; sheet paths
@@ -187,7 +184,6 @@ class Plan(_Strict):
     fps: Literal[24, 25, 30, 60] = 30
     size: tuple[int, int] = (1080, 1920)
     budget_usd: float = Field(ge=0)
-    provider: str | None = Field(default=None, min_length=1)
     lead_in: float = Field(default=0.0, ge=0)
     tail: float = Field(default=1.0, ge=0)
     cast: dict[str, CastMember] = Field(default_factory=dict)
