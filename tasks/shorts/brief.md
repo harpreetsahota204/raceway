@@ -12,8 +12,9 @@ $idea
 
 Write a complete episode under `episodes/race/`:
 
-- `script.md` — the narration, plus the hook, the turn and the payoff. True
-  story only: every factual claim needs a line in `sources.md`.
+- `script.md` — the narration (natural, spoken-aloud prose — see Narration
+  voice below), plus the hook, the turn and the payoff. True story only: every
+  factual claim needs a line in `sources.md`.
 - `sources.md` — one line per claim, with the source (a URL, book or article).
 - `plan.yaml` — the shot plan, following the schema and style of
   `episodes/example/plan.yaml`.
@@ -21,6 +22,15 @@ Write a complete episode under `episodes/race/`:
 Before you write, read `episodes/example/` — script, sources and plan: the
 shape and length band your answer must hit — and `series/demo/series.yaml`
 (the look, palette, cast and sets you must use).
+
+## Narration voice
+
+The narration is spoken aloud by a voiceover, not read as captions. Write it
+the way a person actually talks: full, flowing, conversational sentences with
+natural rhythm and transitions. It must sound more natural and fuller than any
+on-screen text — never choppy, fragmentary, headline-style, or a list of
+keywords. Read the shots' `words` in order: together they must flow as one
+continuous spoken story.
 
 ## Hard rules
 
