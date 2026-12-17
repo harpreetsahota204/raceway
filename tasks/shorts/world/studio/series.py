@@ -48,16 +48,19 @@ class Series(_Strict):
     """A series' shared identity.
 
     Attributes:
-        look: the series' visual language for everything on screen: line weight,
-            colour fills, backgrounds. The renderer's style contract.
-        lens: how close shots differ from wide ones (background treatment).
-        palette: colour name -> ``#RRGGBB``; the renderer's named colours.
+        look: the series' visual language for everything on screen: the pixel
+            grid, dither and type rules. The renderer's style contract.
+        lens: how close shots differ from wide ones.
+        grid: the logical pixel grid, ``[width, height]``; the pipeline upscales
+            it by an integer factor to the plan's output size.
+        palette: colour name -> ``#RRGGBB``; the house colours (not a lock).
         cast: recurring characters by id.
         sets: recurring settings by id, one plain sentence each.
     """
 
     look: str = Field(min_length=1)
     lens: str = Field(min_length=1)
+    grid: tuple[int, int] = (180, 320)
     palette: dict[str, str] = Field(default_factory=dict)
     cast: dict[str, CastMember] = Field(default_factory=dict)
     sets: dict[str, str] = Field(default_factory=dict)

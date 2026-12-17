@@ -48,7 +48,7 @@ def _request(prompt: str = "a bar at night", **params: int | list[int]) -> Gener
         kind="image",
         model="fake-1",
         prompt=prompt,
-        stage="keyframes",
+        stage="voice",
         params={"size": [64, 64], **params},
     )
 
@@ -139,7 +139,7 @@ def test_key_tracks_content_not_paths_or_stage(tmp_path: Path) -> None:
     first.write_bytes(b"same pixels")
     second.write_bytes(b"same pixels")
 
-    def keyed(path: Path, stage: str = "keyframes") -> str:
+    def keyed(path: Path, stage: str = "voice") -> str:
         """Returns the key of a request with one reference input."""
         request = GenerationRequest(
             kind="image", model="m", prompt="p", stage=stage, inputs=(path,)

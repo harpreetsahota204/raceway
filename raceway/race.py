@@ -844,8 +844,7 @@ def _lane_html(config: RaceConfig, result: LaneResult) -> str:
     workspace = config.race_dir / "lanes" / result.lane / "workspace"
     gate_class = "gate-pass" if result.gate_passed else "gate-fail"
     artifacts = "".join(
-        f"<h3>{html.escape(name)}</h3><pre>{html.escape(_read_text(workspace / name))}</pre>"
-        for name in config.task.artifacts
+        _artifact_html(workspace, result.lane, name) for name in config.task.artifacts
     )
     logs = f"lanes/{result.lane}/logs/"
     return (
@@ -859,6 +858,30 @@ def _lane_html(config: RaceConfig, result: LaneResult) -> str:
         f"{artifacts}"
         "</section>"
     )
+
+
+def _artifact_html(workspace: Path, lane: str, name: str) -> str:
+    """Renders one artifact for the comparison page: video inline, text in a pre.
+
+    Args:
+        workspace: the lane's workspace folder.
+        lane: the lane's folder name under ``lanes/``.
+        name: the artifact path relative to the workspace.
+
+    Returns:
+        HTML for the artifact heading and its content (or ``(missing)``).
+    """
+    path = workspace / name
+    heading = f"<h3>{html.escape(name)}</h3>"
+    if path.suffix.lower() == ".mp4":
+        if not path.is_file():
+            return f"{heading}<p>(missing)</p>"
+        src = html.escape(f"lanes/{lane}/workspace/{name}")
+        return (
+            f'{heading}<video controls playsinline preload="metadata" src="{src}" '
+            'style="max-width:100%;max-height:70vh"></video>'
+        )
+    return f"{heading}<pre>{html.escape(_read_text(path))}</pre>"
 
 
 def _read_text(path: Path) -> str:

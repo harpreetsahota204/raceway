@@ -36,6 +36,8 @@ def test_valid_plan_loads_from_yaml(tmp_path: Path, plan_data: dict[str, JSONVal
         (lambda p: p["takes"][0]["shots"][0]["pins"][0]["at"].update(word="two words"), "one word"),
         (lambda p: p["takes"][0]["shots"][1].update(pins=[]), "at least 1"),
         (lambda p: p["takes"][0]["shots"][1].update(words="—"), "no speakable"),
+        (lambda p: p["takes"][0]["shots"][0].update(speaker="ghost"), "not in voices"),
+        (lambda p: p.pop("voices"), "not in voices"),
     ],
     ids=[
         "typo-key",
@@ -49,6 +51,8 @@ def test_valid_plan_loads_from_yaml(tmp_path: Path, plan_data: dict[str, JSONVal
         "anchor-multiword",
         "no-pins",
         "no-words",
+        "unknown-speaker",
+        "missing-voices",
     ],
 )
 def test_invalid_plans_are_rejected(

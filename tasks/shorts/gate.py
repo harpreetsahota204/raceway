@@ -4,7 +4,9 @@ One subcommand, wired up in ``task.yaml``; it runs in the lane workspace and
 must exit 0 for the lane to pass:
 
 - ``gate.py check`` — the episode exists, parses, names the demo series, fits
-  the word band, and loads against its series (schema, sets, cast, sheets).
+  the word band, loads against its series (schema, sets, cast, sheets), carries
+  scene code, and its rendered ``episode.mp4`` passes ``studio qa`` against a
+  clock that still matches the plan and the voice transcript.
 
 Everything here could be done by a human with ``uv run studio ...``; the gate
 just runs it every turn and reports failures back to the model. The word band
@@ -23,8 +25,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 
 import yaml  # noqa: E402
+from studio.clock import build_clock, load_clock  # noqa: E402
 from studio.episode import load_episode  # noqa: E402
-from studio.words import tokenize  # noqa: E402
+from studio.qa import qa_video  # noqa: E402
+from studio.words import load_words, tokenize  # noqa: E402
 
 EPISODE = Path("episodes/race")
 SERIES_ROOT = Path("series")
@@ -49,7 +53,7 @@ def fail(message: str) -> None:
 
 
 def check() -> None:
-    """Checks the episode's files, plan fields, narration length and schema."""
+    """Checks the episode files, plan, narration length, schema and finished film."""
     problems: list[str] = []
     for name in ("script.md", "sources.md", "plan.yaml"):
         path = EPISODE / name
@@ -76,10 +80,89 @@ def check() -> None:
         raise SystemExit(1)
 
     try:
-        load_episode(EPISODE, SERIES_ROOT)
+        episode = load_episode(EPISODE, SERIES_ROOT)
     except Exception as error:  # EpisodeError or a schema error, which names fields
         fail(f"the plan does not load against its series: {str(error)[:1500]}")
-    print(f"ok: episode exists, names the demo series, and fits the {SECONDS:.0f}-second word band")
+
+    _check_film(episode)
+    print(
+        f"ok: episode exists, names the demo series, fits the {SECONDS:.0f}-second word band, "
+        "and the film passes studio qa"
+    )
+
+
+def _check_film(episode: object) -> None:
+    """Checks the scene code, the clock and the rendered film's QA report.
+
+    Args:
+        episode: the loaded episode (``studio.episode.Episode``).
+    """
+    scenes = EPISODE / "scenes"
+    words_path = EPISODE / "build" / "voice" / "words.json"
+    clock_path = EPISODE / "build" / "clock.json"
+    video = EPISODE / "episode.mp4"
+
+    problems: list[str] = []
+    if not scenes.is_dir() or not any(path.is_file() for path in scenes.iterdir()):
+        problems.append(
+            "episodes/race/scenes/ has no scene code (write code in any language that draws "
+            "180x320 frames from build/clock.json into build/frames/*.png or build/logical.mp4)"
+        )
+    if not words_path.is_file():
+        problems.append(
+            "missing build/voice/words.json — run `uv run studio voice episodes/race --mock`"
+        )
+    if not clock_path.is_file():
+        problems.append("missing build/clock.json — run `uv run studio clock episodes/race`")
+    if not video.is_file() or video.stat().st_size == 0:
+        problems.append(
+            "missing episodes/race/episode.mp4 — run your scene code, then `uv run studio render "
+            "episodes/race` and `uv run studio finish episodes/race`"
+        )
+    if problems:
+        for problem in problems:
+            print(f"FAIL {problem}")
+        raise SystemExit(1)
+
+    try:
+        heard = load_words(words_path)
+        expected = build_clock(episode.plan, heard)
+        clock = load_clock(clock_path)
+    except Exception as error:
+        fail(f"clock: {error}")
+    if (clock.fps, tuple(clock.size), clock.duration_frames) != (
+        expected.fps,
+        tuple(expected.size),
+        expected.duration_frames,
+    ):
+        fail(
+            f"build/clock.json is stale ({clock.duration_frames} frames, plan+voice give "
+            f"{expected.duration_frames}) — re-run studio clock, then render and finish again"
+        )
+
+    report = qa_video(
+        video,
+        fps=clock.fps,
+        size=episode.plan.size,
+        duration_frames=clock.duration_frames,
+    )
+    if not report.passed:
+        details: list[str] = []
+        fmt, motion, audio = report.format, report.motion, report.audio
+        if not fmt.passed:
+            details.append(
+                f"format {fmt.width}x{fmt.height} {fmt.fps:.2f} fps {fmt.duration:.2f} s "
+                f"audio={fmt.has_audio} (want {episode.plan.size[0]}x{episode.plan.size[1]}, "
+                f"{clock.fps} fps, {clock.duration_frames} frames)"
+            )
+        if not motion.passed:
+            details.append(
+                f"motion frozen={len(motion.frozen)} flashes={len(motion.flashes)} "
+                f"frame0_ok={motion.frame0_ok}"
+            )
+        if audio is not None and not audio.passed:
+            details.append(f"audio lufs={audio.lufs} true_peak={audio.true_peak}")
+        fail("the film failed studio qa: " + "; ".join(details))
 
 
 def _length_problems(plan: dict) -> list[str]:

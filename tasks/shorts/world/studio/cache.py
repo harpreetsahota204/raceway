@@ -36,8 +36,8 @@ def request_key(provider_name: str, request: GenerationRequest) -> str:
     """Computes the cache key for a request sent to a given provider.
 
     ``stage`` is deliberately excluded: the same prompt asked for by two stages
-    is the same picture and should be paid for once. Inputs are keyed by content,
-    not path, so re-exporting an identical reference image is still a hit.
+    is the same output and should be paid for once. Inputs are keyed by content,
+    not path, so re-exporting an identical input file is still a hit.
 
     Args:
         provider_name: the provider's ``name``.

@@ -1,13 +1,16 @@
 # The shorts task pack: race models on directing a short film.
 #
 # A lane receives the brief (brief.md), works in a private copy of world/, and
-# must pass both gate commands after every turn. Everything here runs on the
-# mock provider, so a race costs nothing but the models' own tokens.
+# must pass the gate command after every turn: the episode files and plan, its
+# scene code (any language), and a rendered episode.mp4 that passes studio qa.
+# Everything here runs on the mock voice, so a race costs nothing but the
+# models' own tokens.
 
 name: shorts
 description: >-
-  Write a sourced 30-second short-film episode (narration, sources, shot plan)
-  for the demo series, validated by the studio pipeline on the mock provider.
+  Direct a sourced 30-second pixel-art short film for the demo series: script,
+  sources, shot plan, scene code in any language, and a rendered episode.mp4
+  that passes the studio pipeline's QA.
 
 brief: brief.md
 world: world
@@ -23,13 +26,15 @@ setup:
 
 # Run in the lane workspace after every turn; all must exit 0 to pass.
 # $RACEWAY_TASK points at this pack. The gate's checks are the same ones a
-# human would run by hand: `uv run studio check`.
+# human would run by hand: `studio check`, the narration length, and
+# `studio qa` on the rendered film.
 gate:
   - name: episode
     run: uv run python "$RACEWAY_TASK/gate.py" check
 
-# Workspace files shown side by side on the comparison page.
+# Workspace files shown side by side on the comparison page (videos play inline).
 artifacts:
+  - episodes/race/episode.mp4
   - episodes/race/script.md
   - episodes/race/sources.md
   - episodes/race/plan.yaml

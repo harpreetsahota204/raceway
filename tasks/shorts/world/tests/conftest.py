@@ -25,6 +25,7 @@ PLAN: dict[str, JSONValue] = {
     "fps": 30,
     "budget_usd": 5.0,
     "tail": 1.0,
+    "voices": {"narrator": {"speaker": "ryan"}},
     "takes": [
         {
             "id": "T1",

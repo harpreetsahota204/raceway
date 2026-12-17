@@ -7,7 +7,7 @@ seconds: pins and cues are anchored to narration words, and ``studio.clock``
 turns them into frames once the voice has been measured.
 
 Validation is strict (unknown keys are errors) because a typo in a hand-edited
-file should fail here, not as a wrong keyframe three paid stages later.
+file should fail here, not as a wrong frame deep in the render.
 Entry point: ``load_plan``.
 """
 
@@ -55,12 +55,12 @@ class Anchor(_Strict):
 
 
 class Pin(_Strict):
-    """A keyframe the video model must hit: what the frame shows, and when.
+    """A scene state the renderer must hit: what the frame shows, and when.
 
     Attributes:
         at: the narration moment the frame belongs to.
-        shot: framing, pose and action for this frame (the SHOT prompt block).
-        close: True for a close-up; adds the series LENS block so the background
+        shot: framing, pose and action for this frame, as the renderer draws it.
+        close: True for a close-up; adds the series lens treatment so the background
             becomes a soft separate layer behind the crisp character.
         cast: who is in this frame, when it's fewer than the whole shot (a
             close-up on one person). ``None`` means everyone in the shot.
@@ -106,6 +106,24 @@ class Join(_Strict):
         return self
 
 
+class Voice(_Strict):
+    """How one speaker sounds: a preset voice plus optional style direction.
+
+    The episode's author chooses freely among the local Qwen3-TTS CustomVoice
+    model's preset speakers, per character.
+
+    Attributes:
+        speaker: preset speaker id, e.g. ``ryan``, ``vivian``, ``sohee``.
+        instruct: optional natural-language style direction, e.g. "Speak slowly
+            and calmly, like a documentary narrator."
+        language: model language code (``English``, ``Auto``, ...).
+    """
+
+    speaker: str = Field(min_length=1)
+    instruct: str | None = None
+    language: str = "English"
+
+
 class Shot(_Strict):
     """One idea on screen, covering a contiguous stretch of narration.
 
@@ -116,6 +134,8 @@ class Shot(_Strict):
         idea: the single new thing the viewer learns or sees.
         camera: the camera move during the shot.
         cast: character ids that appear (from the series cast).
+        speaker: who narrates this shot: a key in ``plan.voices`` (default
+            ``narrator``).
         pins: keyframes, at least one, in narration order.
         sfx: sound cues inside the shot.
     """
@@ -125,6 +145,7 @@ class Shot(_Strict):
     idea: str = Field(min_length=1)
     camera: str = Field(min_length=1)
     cast: list[str] = Field(default_factory=list)
+    speaker: str = Field(default="narrator", min_length=1)
     pins: list[Pin] = Field(min_length=1)
     sfx: list[Cue] = Field(default_factory=list)
 
@@ -177,6 +198,8 @@ class Plan(_Strict):
         cast: characters that appear only in this episode, by id; sheet paths
             are relative to the episode folder.
         sets: settings used only in this episode, by id, one sentence each.
+        voices: who speaks the narration, by speaker id (e.g. ``narrator`` or a
+            cast id) -> voice; the episode's author chooses any preset voice.
         takes: the film, in order.
     """
 
@@ -188,11 +211,12 @@ class Plan(_Strict):
     tail: float = Field(default=1.0, ge=0)
     cast: dict[str, CastMember] = Field(default_factory=dict)
     sets: dict[str, str] = Field(default_factory=dict)
+    voices: dict[str, Voice] = Field(default_factory=dict)
     takes: list[Take] = Field(min_length=1)
 
     @model_validator(mode="after")
     def _structure(self) -> Self:
-        """Checks unique ids and that joins sit between takes, not after the last."""
+        """Checks unique ids, joins between takes, and that shot speakers have voices."""
         ids = [take.id for take in self.takes] + [shot.id for shot in self.shots()]
         duplicates = sorted({item for item in ids if ids.count(item) > 1})
         if duplicates:
@@ -203,6 +227,10 @@ class Plan(_Strict):
                 raise ValueError(f"take {take.id} needs a join_out into the next take")
         if self.takes[-1].join_out is not None:
             raise ValueError(f"last take {self.takes[-1].id} must not have a join_out")
+
+        for shot in self.shots():
+            if shot.speaker not in self.voices:
+                raise ValueError(f"shot {shot.id}: speaker {shot.speaker!r} is not in voices")
         return self
 
     def shots(self) -> list[Shot]:

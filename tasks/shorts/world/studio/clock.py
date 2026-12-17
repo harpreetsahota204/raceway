@@ -1,6 +1,6 @@
 """Turns a plan plus measured voice timings into the film's frame clock.
 
-This is the master clock: every later stage (keyframe times,
+This is the master clock (DESIGN.md §5-6): every later stage (pin times,
 clip lengths, joins, captions, sound) reads frame numbers from it instead of
 timing anything by hand. Re-recording the voice and re-running the clock
 re-times the whole film.
@@ -19,10 +19,12 @@ Entry point: ``build_clock``. Called by ``studio clock`` (``studio.cli``).
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from difflib import SequenceMatcher
 from itertools import pairwise
+from pathlib import Path
 
 from studio.plan import Anchor, Plan
 from studio.providers.base import JSONValue
@@ -32,7 +34,7 @@ from studio.words import TimedToken, tokenize
 # and the plan disagree (wrong take, edited script): stop rather than mis-time.
 MIN_MATCH = 0.85
 # A planned new picture at least every 3 s. The source posts ask for something
-# new every ~1-2 s; the video model adds motion between pins, so 3 s between
+# new every ~1-2 s; the renderer animates between pins, so 3 s between
 # pins is the warning line, not the target.
 MAX_PIN_GAP_S = 3.0
 # Shots shorter than this rarely read on a phone; warn, don't fail.
@@ -49,7 +51,7 @@ class TimedPin:
 
     Attributes:
         frame: frame index from film start.
-        shot: the pin's SHOT prompt text.
+        shot: the pin's shot text: what the frame shows at that moment.
         anchor: the narration word it hangs on.
         heard: False if the anchor word wasn't heard verbatim: its time came from a
             misheard word in the same slot, or was interpolated between neighbours.
@@ -142,6 +144,58 @@ class Clock:
         return asdict(self)
 
 
+def load_clock(path: Path) -> Clock:
+    """Reads a ``build/clock.json`` written by ``Clock.to_json``.
+
+    Args:
+        path: the clock JSON file.
+
+    Returns:
+        The timed film, with its frame ranges and pin/cue frames intact.
+
+    Raises:
+        ValueError: the file isn't a clock object (missing keys or wrong shape).
+    """
+    try:
+        data = json.loads(path.read_text())
+        takes = [
+            TimedTake(
+                take["id"],
+                take["set"],
+                take["start"],
+                take["end"],
+                take["join_out"],
+                [
+                    TimedShot(
+                        shot["id"],
+                        shot["start"],
+                        shot["end"],
+                        [
+                            TimedPin(pin["frame"], pin["shot"], pin["anchor"], pin["heard"])
+                            for pin in shot["pins"]
+                        ],
+                        [
+                            TimedCue(cue["frame"], cue["cue"], cue["heard"])
+                            for cue in shot["sfx"]
+                        ],
+                    )
+                    for shot in take["shots"]
+                ],
+            )
+            for take in data["takes"]
+        ]
+        return Clock(
+            data["fps"],
+            (data["size"][0], data["size"][1]),
+            data["duration_frames"],
+            data["match_ratio"],
+            takes,
+            list(data["warnings"]),
+        )
+    except (KeyError, TypeError, IndexError) as error:
+        raise ValueError(f"{path}: not a clock file ({error})") from error
+
+
 def build_clock(plan: Plan, heard: list[TimedToken]) -> Clock:
     """Times every take, shot, pin and cue of a plan against the measured voice.
 
@@ -207,7 +261,7 @@ def build_clock(plan: Plan, heard: list[TimedToken]) -> Clock:
             frame = _anchor_frame(shot.id, cue.at, spans[position][0], to_frame, start, end)
             cues.append(TimedCue(frame, cue.cue, verbatim[position]))
 
-        # Pins drive the video model in order; out-of-order pins are a plan bug.
+        # The renderer moves through pins in order; out-of-order pins are a plan bug.
         frames = [pin.frame for pin in pins]
         if frames != sorted(frames):
             raise ClockError(f"shot {shot.id}: pins are not in narration order")

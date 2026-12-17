@@ -3,23 +3,31 @@
 # episode. This one is intentionally generic: swap it for your own and the task
 # pack keeps working.
 
-# Character art for cut-out animation: flat cel shapes, bold uniform outlines,
-# one hard shadow tone, plain background.
+# Pixel art animation: every frame is drawn on a low-resolution grid of visible
+# square pixels and upscaled nearest-neighbour. "8-bit" here is the aesthetic,
+# not a hardware palette limit: any colour is allowed, and shading/gradients are
+# faked with checkerboard or patterned pixel dither rather than smooth blends.
 look: >
-  2D cartoon character art for cut-out animation, flat cel style. Bold, clean, uniform dark
-  outlines (#222023), the same thick weight on every edge, inside and outside the figure. Flat
-  matte colour fills with exactly one hard-edged darker shadow tone per surface, lit from the
-  upper left: no gradients, no soft shading, no texture. Simplified, readable shapes with few
-  folds, and clearly separate shapes for head, torso, arms, hands and legs. Plain flat white
-  background. No text, no captions, no labels, no border.
+  Pixel art animation. Every frame is drawn on the logical grid below (one logical pixel is one
+  visible square) and shown upscaled by an integer factor with nearest-neighbour only: no
+  anti-aliasing, no blur, no smooth resampling. Shading and gradients are faked with
+  checkerboard and patterned pixel dots, never smooth colour blends. Any colour may be used;
+  the palette below is the house accent set, not a limit. Crisp pixel edges, flat colour
+  blocks, bitmap type only; no photographic or vector-smooth shapes. Motion is animated on
+  twos (12 poses per second on a 24 fps timeline) for characters and poses; camera moves and
+  dither transitions may use every frame.
 
-# For close shots: the setting becomes a separate, soft, heavily blurred layer.
+# Close shots are their own pixel composition, not a blurred background: a larger sprite, a
+# simpler background of two or three values, and a dither gradient behind the subject.
 lens: >
-  This is a close shot, so the setting behind the figure is a separate, soft painted layer: a
-  few large simple shapes, heavily blurred as if shot with a long lens wide open, no outlines
-  and almost no detail, so the crisp flat character stands out against it.
+  Close shots are their own pixel composition: a larger character sprite, a simpler
+  background of two or three values, and a dither gradient behind the subject so the face
+  reads on a phone.
 
-# Colour names a prompt may use; the prompt checker suggests these hex codes.
+# The logical pixel grid; the pipeline upscales it to the plan's output size (1080x1920 is 6x).
+grid: [180, 320]
+
+# The house colours (not a lock: any colour may be used).
 palette:
   rust: "#C1440E"
   teal: "#1F7A70"

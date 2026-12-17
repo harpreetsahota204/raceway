@@ -1,7 +1,7 @@
 """The only path from the pipeline to a model API.
 
-Every stage that needs an image, clip or voice builds a ``GenerationRequest``
-and calls ``Gateway.run``. In order, the gateway:
+Every stage that needs a model output (today, the cloned voice) builds a
+``GenerationRequest`` and calls ``Gateway.run``. In order, the gateway:
 
 1. returns the cached output if this exact request was made before (free);
 2. in dry-run mode (the default), returns the estimate without calling anything;
@@ -12,7 +12,7 @@ Stages that make many calls use ``run_stage``, which prices the whole stage
 before the first call so a stage never stops half-done on budget.
 
 The agent never calls a provider itself, so these guarantees hold for every
-episode.
+episode. See DESIGN.md §7.
 """
 
 from __future__ import annotations
@@ -135,13 +135,13 @@ def run_stage(
     Args:
         stage: the stage name, for messages.
         requests: ``(label, request)`` pairs; labels name items in messages,
-            e.g. keyframe ids.
+            e.g. voice line ids.
         provider: the backend for every request.
         cache: the shared output cache.
         ledger: the episode's ledger.
         budget_usd: the episode budget.
         spend: make real calls; otherwise price only.
-        noun: what the requests make, plural, for messages (``"keyframes"``).
+        noun: what the requests make, plural, for messages (``"voice clips"``).
 
     Returns:
         ``(label, result)`` per request in order, and the estimated cost of the

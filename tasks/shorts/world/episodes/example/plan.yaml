@@ -11,9 +11,19 @@
 #   by one single stroke of midnight.
 
 series: demo
+fps: 24
 budget_usd: 1.00
 lead_in: 0.3
 tail: 1.0
+
+# Who narrates: the episode's author chooses any preset voice of the local
+# Qwen3-TTS CustomVoice model (vivian, serena, uncle_fu, dylan, eric, ryan,
+# aiden, ono_anna, sohee), per speaker. A shot names its speaker (default
+# narrator); a character who speaks their own lines gets their own entry here.
+voices:
+  narrator:
+    speaker: aiden
+    instruct: "Talk naturally and conversationally, like telling a friend a story."
 
 cast:
   clockmaker:

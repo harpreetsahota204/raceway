@@ -2,9 +2,9 @@
 
 ``load_episode`` reads ``<episode>/plan.yaml`` and ``series/<name>/series.yaml``,
 then checks what neither file can check alone: every set and character a take
-or shot names exists in exactly one of the two, and every sheet or reference
-picture a character declares is on disk. Stages (``studio.keyframes``
-and later ones) take an ``Episode`` and never read the YAML files themselves.
+or shot names exists in exactly one of the two, and every sheet a character
+declares is on disk. Stages (``studio.clock`` and the renderer) take an
+``Episode`` and never read the YAML files themselves.
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ class EpisodeError(ValueError):
 
 @dataclass(frozen=True)
 class PinRef:
-    """One keyframe with everything around it that a prompt needs.
+    """One keyframe with the take and shot around it that a renderer needs.
 
     Attributes:
         id: stable keyframe id, ``<shot id>.<n>`` with ``n`` counting from 1 in the shot.
@@ -103,7 +103,7 @@ def load_episode(root: Path, series_root: Path) -> Episode:
     Raises:
         EpisodeError: the series is missing, an id is defined in both files,
             a take or shot names a set or character that doesn't exist, or a
-            character's sheet or reference file is missing.
+            character's sheet file is missing.
         pydantic.ValidationError: either file breaks its schema.
     """
     plan = load_plan(root / "plan.yaml")
@@ -112,13 +112,13 @@ def load_episode(root: Path, series_root: Path) -> Episode:
         raise EpisodeError(f"plan names series {plan.series!r} but {series_dir} has no series.yaml")
     series = load_series(series_dir / "series.yaml")
 
-    # An id defined in both places would make it ambiguous which one a prompt uses.
+    # An id defined in both places would make it ambiguous which one a stage uses.
     for kind, mine, theirs in (("cast", plan.cast, series.cast), ("set", plan.sets, series.sets)):
         clash = sorted(set(mine) & set(theirs))
         if clash:
             raise EpisodeError(f"{kind} ids defined in both plan and series: {', '.join(clash)}")
 
-    # Every reference must resolve before any prompt is built.
+    # Every reference must resolve before any stage runs.
     problems = [
         f"take {take.id}: unknown set {take.set!r}"
         for take in plan.takes
@@ -130,8 +130,7 @@ def load_episode(root: Path, series_root: Path) -> Episode:
         for cast_id in shot.cast
         if cast_id not in plan.cast and cast_id not in series.cast
     ]
-    # Sheets and references are hashed into cache keys and sent to models, so a
-    # missing file must fail here, not halfway through a stage.
+    # A missing sheet file must fail here, not halfway through a render.
     declared = [(cast_id, member, root) for cast_id, member in plan.cast.items()]
     declared += [(cast_id, member, series_dir) for cast_id, member in series.cast.items()]
     problems += [
