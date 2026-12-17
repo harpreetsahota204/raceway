@@ -8,11 +8,15 @@ without bubblewrap and user namespaces.
 from __future__ import annotations
 
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 from raceway import sandbox
+
+# The two probes below run real sandbox-exec; the Linux backend has argv tests only.
+macos_only = pytest.mark.skipif(not sys.platform.startswith("darwin"), reason="macOS sandbox-exec")
 
 
 def _run_under(profile_path: Path, target: Path) -> subprocess.CompletedProcess[str]:
@@ -57,6 +61,7 @@ def isolated(tmp_path: Path) -> tuple[Path, Path, Path]:
     return profile_path, settings, secret
 
 
+@macos_only
 def test_lane_reads_its_own_workspace_and_toolkit(isolated: tuple[Path, Path, Path]) -> None:
     """The workspace and the toolkit's settings file are readable."""
     profile_path, settings, _ = isolated
@@ -65,6 +70,7 @@ def test_lane_reads_its_own_workspace_and_toolkit(isolated: tuple[Path, Path, Pa
     assert _run_under(profile_path, workspace_file).returncode == 0
 
 
+@macos_only
 def test_lane_cannot_read_the_repo(isolated: tuple[Path, Path, Path]) -> None:
     """The harness repo outside the lane is denied, sandbox config included."""
     profile_path, _, secret = isolated

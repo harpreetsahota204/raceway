@@ -143,7 +143,7 @@ class TaskPack:
         world: path of the folder seeded into each lane workspace.
         setup: shell commands run once in the workspace at seed time.
         gate: the automatic checks, in order.
-        artifacts: workspace-relative files shown on the comparison page.
+        artifacts: files shown on the comparison page, with how to render each.
         vars: placeholder defaults the brief may use; a run can override them.
     """
 
@@ -235,8 +235,9 @@ def load_task(root: Path) -> TaskPack:
         artifacts = _parse_artifacts(spec.get("artifacts") or [])
     except TaskError as error:
         problems.append(str(error))
-    if not artifacts and not problems:
-        problems.append("artifacts: needs at least one workspace file to compare")
+    else:
+        if not artifacts:
+            problems.append("artifacts: needs at least one workspace file to compare")
     if problems:
         raise TaskError(f"{root}: " + "; ".join(problems))
 

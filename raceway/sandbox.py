@@ -3,9 +3,9 @@
 Each lane's ``claude`` process (and every shell, build and server it starts)
 runs under the platform's sandbox: ``sandbox-exec`` on macOS (an SBPL profile)
 or ``bwrap`` / bubblewrap on Linux (a JSON spec turned into bind-mount flags).
-Either way a model can read and write only its own lane workspace; it cannot
-read the harness repository, the other lane's workspace, earlier runs, or other
-Claude Code sessions' transcripts.
+Either way the harness repository, the other lanes' workspaces, earlier runs
+and other Claude Code sessions' transcripts are blocked, while the lane's own
+workspace stays writable.
 
 ``raceway.race`` writes one profile per lane and wraps the ``claude`` command
 with ``wrap``; ``clean_env`` drops API keys and the parent session's variables
@@ -23,7 +23,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 SANDBOX_EXEC: str = "/usr/bin/sandbox-exec"
 BWRAP: str = "bwrap"
@@ -108,7 +108,25 @@ def profile(workspace: Path, repo_root: Path, toolkit: Path | None = None) -> st
     return "\n".join(rules)
 
 
-def _linux_spec(workspace: Path, repo_root: Path, toolkit: Path | None) -> dict[str, Any]:
+class _LinuxSpec(TypedDict):
+    """The JSON spec the Linux backend writes and ``wrap`` reads back.
+
+    Attributes:
+        workspace: resolved lane workspace path.
+        repo_root: resolved harness repo path, masked with a tmpfs.
+        claude_projects: Claude Code's projects folder, masked with a tmpfs.
+        own_project: this lane's folder under ``claude_projects``, bound back.
+        toolkit: resolved read-only config folder, or ``None``.
+    """
+
+    workspace: str
+    repo_root: str
+    claude_projects: str
+    own_project: str
+    toolkit: str | None
+
+
+def _linux_spec(workspace: Path, repo_root: Path, toolkit: Path | None) -> _LinuxSpec:
     """Builds the JSON spec the Linux backend turns into ``bwrap`` flags.
 
     Args:
@@ -129,7 +147,7 @@ def _linux_spec(workspace: Path, repo_root: Path, toolkit: Path | None) -> dict[
     }
 
 
-def _linux_argv(spec: dict[str, Any], cmd: list[str]) -> list[str]:
+def _linux_argv(spec: _LinuxSpec, cmd: list[str]) -> list[str]:
     """Builds the ``bwrap`` argv that confines ``cmd`` to one lane.
 
     The filesystem is bound read-write (the equivalent of the macOS profile's
@@ -194,7 +212,7 @@ def write_profile(
         path: where to write the profile.
         workspace: the lane's private workspace.
         repo_root: the harness repository, which holds every lane and its logs.
-        toolkit: the lane's read-only config folder; see ``profile``.
+        toolkit: the lane's read-only config folder.
 
     Returns:
         ``path``.
@@ -252,7 +270,7 @@ def check() -> str | None:
             return f"bwrap failed: {error}"
         return None if probe.returncode == 0 else f"bwrap failed: {probe.stderr.strip()}"
     if not Path(SANDBOX_EXEC).exists():
-        return f"{SANDBOX_EXEC} not found (macOS only)"
+        return f"{SANDBOX_EXEC} not found"
     probe = subprocess.run(
         [SANDBOX_EXEC, "-p", "(version 1)(allow default)", "/usr/bin/true"],
         capture_output=True,
