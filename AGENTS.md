@@ -5,7 +5,7 @@ the results honest. They are instructions, not suggestions.
 
 ## Before anything
 
-- Run `uv run raceway doctor` first. Fix what it reports (usually
+- Run `uv run raceway doctor --task shorts` first. Fix what it reports (usually
   `nexus claude on`, or a model id not registered with
   `nexus claude on --model <id>`) before proposing a run.
 - `doctor` never spends. Everything else in this file is about `raceway run`,

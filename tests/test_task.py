@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from raceway.task import TaskError, available_tasks, load_task
+from raceway.task import Artifact, TaskError, available_tasks, load_task
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -49,7 +49,7 @@ def test_loads_the_bundled_shorts_pack() -> None:
     assert pack.name == "shorts"
     assert pack.world.is_dir()
     assert [command.name for command in pack.gate] == ["episode"]
-    assert "episodes/race/plan.yaml" in pack.artifacts
+    assert "episodes/race/plan.yaml" in [artifact.path for artifact in pack.artifacts]
 
 
 def test_brief_renders_placeholders(tmp_path: Path) -> None:
@@ -108,3 +108,33 @@ def test_available_tasks_skips_broken_packs(tmp_path: Path) -> None:
     (broken / "task.yaml").write_text("gate: []")
     names = [pack.name for pack in available_tasks(tasks)]
     assert names == ["good"]
+
+
+def test_artifacts_take_strings_or_mappings_and_resolve_kinds(tmp_path: Path) -> None:
+    """Plain paths render by extension; `{path, as}` overrides the kind."""
+    root = _write_pack(
+        tmp_path,
+        {
+            "artifacts": [
+                "out/film.mp4",
+                "out/answer.md",
+                {"path": "out/cover.bin", "as": "image"},
+                {"path": "out/data.txt", "as": "link"},
+            ]
+        },
+    )
+    pack = load_task(root)
+    assert pack.artifacts == (
+        Artifact("out/film.mp4", "auto"),
+        Artifact("out/answer.md", "auto"),
+        Artifact("out/cover.bin", "image"),
+        Artifact("out/data.txt", "link"),
+    )
+    assert [artifact.kind for artifact in pack.artifacts] == ["video", "text", "image", "link"]
+
+
+def test_unknown_artifact_kind_is_a_task_error(tmp_path: Path) -> None:
+    """A typo in `as:` fails to load with the allowed kinds named."""
+    root = _write_pack(tmp_path, {"artifacts": [{"path": "out/a.md", "as": "pdf"}]})
+    with pytest.raises(TaskError, match="unknown `as: pdf`"):
+        load_task(root)

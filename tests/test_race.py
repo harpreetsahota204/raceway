@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 
 from raceway import meter, race
-from raceway.task import GateCommand, TaskPack
+from raceway.task import Artifact, GateCommand, TaskPack
 
 # A valid pack with a real brief on disk; tests override fields with replace().
 PACK_ROOT = Path(__file__).resolve().parent / "packs" / "demo"
@@ -23,7 +23,7 @@ PACK = TaskPack(
     world=PACK_ROOT / "world",
     setup=(),
     gate=(GateCommand(name="always", run="true"),),
-    artifacts=("out/answer.md",),
+    artifacts=(Artifact("out/answer.md"),),
 )
 
 

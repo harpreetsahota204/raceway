@@ -1,7 +1,8 @@
 """Functional tests for the lane sandbox: what a lane can and cannot read.
 
-These run real ``sandbox-exec`` probes, so they're macOS-only — which the
-engine is anyway (``raceway.race`` refuses to start without it).
+The macOS profile tests run real ``sandbox-exec`` probes and skip on other
+hosts; the Linux ``bwrap`` argv is checked structurally, since it can't run
+without bubblewrap and user namespaces.
 """
 
 from __future__ import annotations
@@ -70,3 +71,45 @@ def test_lane_cannot_read_the_repo(isolated: tuple[Path, Path, Path]) -> None:
     probe = _run_under(profile_path, secret)
     assert probe.returncode != 0
     assert "Operation not permitted" in probe.stderr
+
+
+def test_linux_profile_builds_bwrap_argv(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On Linux the profile is a JSON spec that wraps the command in bwrap."""
+    monkeypatch.setattr(sandbox, "PLATFORM", "linux")
+    repo = tmp_path / "repo"
+    workspace = repo / "runs" / "r" / "lanes" / "a" / "workspace"
+    toolkit = repo / "runs" / "r" / "lanes" / "a" / "toolkit"
+    workspace.mkdir(parents=True)
+    toolkit.mkdir(parents=True)
+    profile_path = sandbox.write_profile(tmp_path / "sandbox.json", workspace, repo, toolkit)
+
+    argv = sandbox.wrap(["claude", "-p", "hi"], profile_path)
+
+    assert argv[0] == sandbox.BWRAP
+    assert argv[-3:] == ["claude", "-p", "hi"]
+    assert "--die-with-parent" in argv
+    # The repo is masked, then the lane workspace is bound back over it.
+    repo_tmpfs = argv.index(str(repo.resolve()))
+    assert argv[repo_tmpfs - 1] == "--tmpfs"
+    assert argv[repo_tmpfs + 1] == "--bind"
+    assert argv[repo_tmpfs + 2 : repo_tmpfs + 4] == [str(workspace.resolve())] * 2
+    # Other sessions' transcripts are masked, this lane's project folder re-exposed.
+    projects = argv.index(str(sandbox.CLAUDE_PROJECTS))
+    assert argv[projects - 1] == "--tmpfs"
+    own = argv.index(str(sandbox.CLAUDE_PROJECTS / sandbox.project_slug(workspace.resolve())))
+    assert argv[own - 1] == "--bind"
+    # The toolkit is read-only, and project-level MCP config can't be added.
+    assert "--ro-bind" in argv
+    assert argv[-1] == "hi"
+    assert str(workspace.resolve() / ".mcp.json") in argv
+
+
+def test_macos_profile_is_sbpl(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """On macOS the profile stays an SBPL text wrapped with sandbox-exec."""
+    monkeypatch.setattr(sandbox, "PLATFORM", "darwin")
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    profile_path = sandbox.write_profile(tmp_path / "sandbox.sb", workspace, tmp_path, None)
+    assert profile_path.read_text().startswith("(version 1)")
+    wrapped = sandbox.wrap(["true"], profile_path)
+    assert wrapped[:3] == [sandbox.SANDBOX_EXEC, "-f", str(profile_path)]

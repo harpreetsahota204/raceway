@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import IO, Any, Literal, TextIO
 
 from raceway import meter, sandbox
-from raceway.task import TaskPack
+from raceway.task import Artifact, TaskPack
 
 # Defaults chosen to keep a first race cheap and short.
 DEFAULT_BUDGET_USD: float = 2.0
@@ -844,7 +844,7 @@ def _lane_html(config: RaceConfig, result: LaneResult) -> str:
     workspace = config.race_dir / "lanes" / result.lane / "workspace"
     gate_class = "gate-pass" if result.gate_passed else "gate-fail"
     artifacts = "".join(
-        _artifact_html(workspace, result.lane, name) for name in config.task.artifacts
+        _artifact_html(workspace, result.lane, artifact) for artifact in config.task.artifacts
     )
     logs = f"lanes/{result.lane}/logs/"
     return (
@@ -860,28 +860,40 @@ def _lane_html(config: RaceConfig, result: LaneResult) -> str:
     )
 
 
-def _artifact_html(workspace: Path, lane: str, name: str) -> str:
-    """Renders one artifact for the comparison page: video inline, text in a pre.
+def _artifact_html(workspace: Path, lane: str, artifact: Artifact) -> str:
+    """Renders one artifact for the comparison page according to its kind.
+
+    The kind comes from the pack's ``artifacts`` entry (``as: video|image|
+    audio|text|link``) or, for a plain path, from the file extension.
 
     Args:
         workspace: the lane's workspace folder.
         lane: the lane's folder name under ``lanes/``.
-        name: the artifact path relative to the workspace.
+        artifact: the workspace-relative file and how to show it.
 
     Returns:
         HTML for the artifact heading and its content (or ``(missing)``).
     """
+    name = artifact.path
     path = workspace / name
     heading = f"<h3>{html.escape(name)}</h3>"
-    if path.suffix.lower() == ".mp4":
-        if not path.is_file():
-            return f"{heading}<p>(missing)</p>"
-        src = html.escape(f"lanes/{lane}/workspace/{name}")
+    kind = artifact.kind
+    if kind == "text":
+        return f"{heading}<pre>{html.escape(_read_text(path))}</pre>"
+    if not path.is_file():
+        return f"{heading}<p>(missing)</p>"
+    src = html.escape(f"lanes/{lane}/workspace/{name}")
+    if kind == "video":
         return (
             f'{heading}<video controls playsinline preload="metadata" src="{src}" '
             'style="max-width:100%;max-height:70vh"></video>'
         )
-    return f"{heading}<pre>{html.escape(_read_text(path))}</pre>"
+    if kind == "image":
+        return f'{heading}<img src="{src}" alt="{html.escape(name)}" style="max-width:100%">'
+    if kind == "audio":
+        return f'{heading}<audio controls preload="metadata" src="{src}"></audio>'
+    # kind == "link": hand over the file itself, for formats the page can't show.
+    return f'{heading}<a href="{src}">open file</a>'
 
 
 def _read_text(path: Path) -> str:

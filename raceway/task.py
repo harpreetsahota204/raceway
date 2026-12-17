@@ -15,7 +15,9 @@ A task pack is a folder with a ``task.yaml`` and everything the lane needs:
   lane's sandbox) and get ``$RACEWAY_TASK`` pointing at the pack, so a pack
   can ship its own checker without exposing it to the model.
 - ``artifacts`` — workspace-relative files shown side by side on the
-  comparison page.
+  comparison page. A plain string is rendered by extension (``.mp4`` video,
+  images, audio, anything else as text); ``{path: ..., as: video|image|audio|
+  text|link}`` overrides the kind (``as: auto`` is the default).
 - ``vars`` — placeholder defaults the brief may use (e.g. ``seconds: 30``);
   a run overrides them per race, and the gate reads them as
   ``$RACEWAY_VAR_<NAME>``.
@@ -56,6 +58,79 @@ class GateCommand:
     run: str
 
 
+ARTIFACT_KINDS: tuple[str, ...] = ("auto", "text", "video", "image", "audio", "link")
+
+# How a plain-string artifact is shown, by file extension. Anything unlisted is text.
+_EXTENSION_KINDS: dict[str, str] = {
+    ".mp4": "video",
+    ".webm": "video",
+    ".mov": "video",
+    ".png": "image",
+    ".jpg": "image",
+    ".jpeg": "image",
+    ".gif": "image",
+    ".webp": "image",
+    ".svg": "image",
+    ".wav": "audio",
+    ".mp3": "audio",
+    ".ogg": "audio",
+    ".m4a": "audio",
+    ".flac": "audio",
+}
+
+
+@dataclass(frozen=True)
+class Artifact:
+    """One workspace file shown on the comparison page.
+
+    Attributes:
+        path: workspace-relative path of the file.
+        as_: how to render it: one of ``ARTIFACT_KINDS``; ``auto`` picks by
+            extension (media) or falls back to text.
+    """
+
+    path: str
+    as_: str = "auto"
+
+    @property
+    def kind(self) -> str:
+        """Returns the rendering kind, resolving ``auto`` by file extension."""
+        if self.as_ != "auto":
+            return self.as_
+        return _EXTENSION_KINDS.get(Path(self.path).suffix.lower(), "text")
+
+
+def _parse_artifacts(raw: object) -> tuple[Artifact, ...]:
+    """Parses ``task.yaml``'s ``artifacts`` list into validated artifacts.
+
+    Args:
+        raw: list of path strings or ``{path, as}`` mappings.
+
+    Returns:
+        The artifacts, in order.
+
+    Raises:
+        TaskError: an entry is malformed or names an unknown rendering kind.
+    """
+    if not isinstance(raw, list):
+        raise TaskError("artifacts: expected a list of paths or {path, as} mappings")
+    artifacts: list[Artifact] = []
+    for entry in raw:
+        if isinstance(entry, str):
+            artifacts.append(Artifact(entry))
+            continue
+        if not isinstance(entry, dict) or not isinstance(entry.get("path"), str):
+            raise TaskError(f"artifacts: entry {entry!r} needs a `path` string")
+        kind = str(entry.get("as", "auto"))
+        if kind not in ARTIFACT_KINDS:
+            raise TaskError(
+                f"artifacts: {entry['path']!r} has unknown `as: {kind}` "
+                f"(choose from {', '.join(ARTIFACT_KINDS)})"
+            )
+        artifacts.append(Artifact(entry["path"], kind))
+    return tuple(artifacts)
+
+
 @dataclass(frozen=True)
 class TaskPack:
     """A validated task pack.
@@ -79,7 +154,7 @@ class TaskPack:
     world: Path
     setup: tuple[str, ...]
     gate: tuple[GateCommand, ...]
-    artifacts: tuple[str, ...]
+    artifacts: tuple[Artifact, ...]
     vars: tuple[tuple[str, str], ...] = ()
 
     def render_brief(self, idea: str, budget_usd: float, overrides: dict[str, str]) -> str:
@@ -143,7 +218,6 @@ def load_task(root: Path) -> TaskPack:
         GateCommand(name=str(command["name"]), run=str(command["run"]))
         for command in spec.get("gate") or []
     )
-    artifacts = tuple(str(item) for item in spec.get("artifacts") or [])
     raw_vars = spec.get("vars") or {}
     if not isinstance(raw_vars, dict):
         raise TaskError(f"{spec_path}: vars must be a mapping of name to default value")
@@ -156,7 +230,12 @@ def load_task(root: Path) -> TaskPack:
         problems.append(f"world folder not found: {spec.get('world', DEFAULT_WORLD)}")
     if not gate:
         problems.append("gate: needs at least one command")
-    if not artifacts:
+    artifacts: tuple[Artifact, ...] = ()
+    try:
+        artifacts = _parse_artifacts(spec.get("artifacts") or [])
+    except TaskError as error:
+        problems.append(str(error))
+    if not artifacts and not problems:
         problems.append("artifacts: needs at least one workspace file to compare")
     if problems:
         raise TaskError(f"{root}: " + "; ".join(problems))

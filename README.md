@@ -12,9 +12,16 @@ can read the results side by side and see how each model directed.
 
 ## Requirements
 
-- macOS (lanes run under `sandbox-exec`)
+- macOS (lanes run under `sandbox-exec`) or Linux (lanes run under
+  [`bwrap`](https://github.com/containers/bubblewrap), with unprivileged user
+  namespaces enabled; `apt install bubblewrap` on Debian/Ubuntu)
 - [`uv`](https://docs.astral.sh/uv/), `git`, `ffmpeg` (task-dependent)
 - [Claude Code](https://claude.com/claude-code) 2.1.281+
+- **Models must work with Claude Code.** Every lane is a headless
+  `claude -p` session with the tools Bash, Read, Edit, Write, Glob, Grep,
+  WebSearch and WebFetch. A model that can't reliably drive that tool-calling
+  loop (or has too small a context for the brief and workspace) will fail the
+  task regardless of the harness. Register each model with Nexus first.
 - A [Fireworks Nexus](https://fireworks.ai/) account, connected:
 
   ```bash
@@ -31,15 +38,15 @@ can read the results side by side and see how each model directed.
 ```bash
 git clone <this repo> && cd raceway
 uv sync
-uv run raceway doctor                                # checks everything, spends nothing
-uv run raceway run "a clockmaker who races the sunset" \
+uv run raceway doctor --task shorts                  # checks everything, spends nothing
+uv run raceway run "a clockmaker who races the sunset" --task shorts \
   --models 'kimi-latest[1m],glm-latest[1m]' --budget 2 --yes
 open runs/race-*/compare.html
 ```
 
 `--yes` is required whenever budget × lanes exceeds $2. A race with the bundled
-`shorts` task costs nothing but the models' own tokens: the task's image work
-runs on the free mock provider.
+`shorts` task costs nothing but the models' own tokens: the voice is the free
+local model and the picture is drawn by code.
 
 ## What a run looks like
 
@@ -77,7 +84,9 @@ gate:                  # run in the workspace after every turn; all must exit 0
   - name: episode
     run: uv run python "$RACEWAY_TASK/gate.py" check
 artifacts:             # files shown side by side on the comparison page
-  - episodes/race/script.md
+  - episodes/race/episode.mp4    # .mp4 plays inline
+  - episodes/race/script.md      # everything else renders as text
+  - {path: out/poster.png, as: image}
 ```
 
 `tasks/shorts/` is the reference pack: it asks a model to write a sourced
@@ -88,6 +97,13 @@ task-specific judgement lives.
 
 To race models on your own task: copy the folder, rewrite `brief.md` and the
 gate commands, and run with `--task <name>`. No engine code changes.
+
+`artifacts` entries are plain workspace-relative paths or `{path, as}`
+mappings. A plain path is rendered by extension (`.mp4`/`.webm`/`.mov` as a
+video player, `.png`/`.jpg`/`.gif`/`.svg`/… as an image, `.wav`/`.mp3`/… as
+audio, anything else as text); `as: video|image|audio|text|link` overrides
+that, and `link` offers the file as a download for formats the page can't
+show.
 
 Declared `vars:` (e.g. `seconds: "30"`) fill placeholders in the brief and
 reach the gate commands as `$RACEWAY_VAR_<NAME>`; override them per run with
@@ -102,8 +118,9 @@ direction.md`. `tasks/shorts/ideas.md` has starter ideas.
   reasoning effort, and compaction window. Every model alias and the subagent
   slot is pinned to the lane's own model, so background work can't leak to
   another model.
-- Lanes can't see each other: separate workspaces, and a per-lane macOS sandbox
-  profile blocks the harness repo, other lanes, and other sessions' transcripts.
+- Lanes can't see each other: separate workspaces, and a per-lane sandbox
+  (`sandbox-exec` on macOS, `bwrap` on Linux) blocks the harness repo, other
+  lanes, and other sessions' transcripts.
 - Spend is metered by Nexus at list price, not by Claude Code's own estimate.
   If the meter goes blind for 3 minutes, the lane is stopped rather than
   spending unaccounted.

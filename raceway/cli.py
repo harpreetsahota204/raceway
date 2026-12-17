@@ -2,9 +2,9 @@
 
 Commands:
 
-- ``raceway doctor [--task NAME]``: checks prerequisites and the task pack,
+- ``raceway doctor --task NAME``: checks prerequisites and the task pack,
   printing ok or a fix per line. Run this first; it never spends.
-- ``raceway run "<idea>" --models a,b [--task shorts]``: the race itself.
+- ``raceway run "<idea>" --models a,b --task NAME``: the race itself.
   Real spend; ``--yes`` is required when budget x lanes exceeds $2.
 - ``raceway compare RUN``: rebuilds a run's ``compare.html`` from its
   ``summary.json``, after edits or for an old run.
@@ -182,7 +182,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(required=True, dest="command")
 
     doctor = commands.add_parser("doctor", help="check prerequisites and the task pack")
-    doctor.add_argument("--task", default="shorts", help="task pack name (default: shorts)")
+    doctor.add_argument("--task", required=True, help="task pack name or path")
     doctor.set_defaults(handler=cmd_doctor)
 
     run_cmd = commands.add_parser("run", help="race models on one idea")
@@ -198,7 +198,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="comma-separated model ids, e.g. kimi-latest[1m],glm-latest[1m]",
     )
     run_cmd.add_argument(
-        "--task", default="shorts", help="task pack name or path (default: shorts)"
+        "--task", required=True, help="task pack name or path"
     )
     run_cmd.add_argument(
         "--budget", type=float, default=race.DEFAULT_BUDGET_USD, help="USD cap per lane"
