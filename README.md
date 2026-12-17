@@ -36,17 +36,17 @@ can read the results side by side and see how each model directed.
 ## Quickstart
 
 ```bash
-git clone <this repo> && cd raceway
+git clone https://github.com/harpreetsahota204/raceway && cd raceway
 uv sync
-uv run raceway doctor --task shorts                  # checks everything, spends nothing
-uv run raceway run "a clockmaker who races the sunset" --task shorts \
+uv run raceway doctor --task path/to/your-pack          # checks everything, spends nothing
+uv run raceway run "your idea, one sentence" --task path/to/your-pack \
   --models 'kimi-latest[1m],glm-latest[1m]' --budget 2 --yes
 open runs/race-*/compare.html
 ```
 
-`--yes` is required whenever budget × lanes exceeds $2. A race with the bundled
-`shorts` task costs nothing but the models' own tokens: the voice is the free
-local model and the picture is drawn by code.
+`--yes` is required whenever budget × lanes exceeds $2. Task packs are not
+bundled with the engine: a pack is any folder with a `task.yaml`, passed to
+`--task` as a name under `tasks/` or as a path (see Task packs below).
 
 ## What a run looks like
 
@@ -69,13 +69,13 @@ passed · budget spent · wall clock out · stall · Ctrl-C.
 
 ## Task packs
 
-The engine knows nothing about your task. A **task pack** is a folder under
-`tasks/` that answers two questions: *what is a lane asked to build*, and *what
-does passing mean*?
+The engine knows nothing about your task. A **task pack** is a folder (under
+`tasks/` or anywhere on disk, passed by path) that answers two questions:
+*what is a lane asked to build*, and *what does passing mean*?
 
 ```yaml
-# tasks/shorts/task.yaml
-name: shorts
+# task.yaml
+name: example
 brief: brief.md        # the locked brief; $idea, $budget, $task are filled in
 world: world           # copied verbatim into every lane's workspace
 setup:                 # run once at seed time, before any model spend
@@ -89,14 +89,10 @@ artifacts:             # files shown side by side on the comparison page
   - {path: out/poster.png, as: image}
 ```
 
-`tasks/shorts/` is the reference pack: it asks a model to write a sourced
-30-second film episode (narration, sources, shot plan) for a bundled demo
-series, and judges it with the studio pipeline's own validators — the same
-checks a human would run by hand. `tasks/shorts/gate.py` is where its
-task-specific judgement lives.
-
-To race models on your own task: copy the folder, rewrite `brief.md` and the
-gate commands, and run with `--task <name>`. No engine code changes.
+To race models on your own task: write a folder with `task.yaml`, `brief.md`,
+`world/` and your gate commands, and pass it with `--task <name-or-path>`. No
+engine code changes. `tests/packs/demo/` is the minimal pack the engine tests
+use; copy its shape.
 
 `artifacts` entries are plain workspace-relative paths or `{path, as}`
 mappings. A plain path is rendered by extension (`.mp4`/`.webm`/`.mov` as a
@@ -108,7 +104,7 @@ show.
 Declared `vars:` (e.g. `seconds: "30"`) fill placeholders in the brief and
 reach the gate commands as `$RACEWAY_VAR_<NAME>`; override them per run with
 `--var seconds=100`. Long ideas and directions go in a file: `--idea-file
-direction.md`. `tasks/shorts/ideas.md` has starter ideas.
+direction.md`. 
 
 ## Fairness rules
 

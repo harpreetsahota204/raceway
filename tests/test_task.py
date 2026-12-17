@@ -1,7 +1,7 @@
 """Tests for task packs: loading, validation and brief rendering.
 
-The bundled ``shorts`` pack is loaded as a real pack, so the repo's own example
-can't silently rot; everything else uses packs written into ``tmp_path``.
+Task packs live outside this repo (a folder passed to ``--task`` by name or
+path); every test writes its own minimal pack into ``tmp_path``.
 """
 
 from __future__ import annotations
@@ -12,8 +12,6 @@ import pytest
 import yaml
 
 from raceway.task import Artifact, TaskError, available_tasks, load_task
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _write_pack(tmp_path: Path, spec: dict) -> Path:
@@ -41,15 +39,6 @@ def _write_pack(tmp_path: Path, spec: dict) -> Path:
     (root / "brief.md").write_text("Idea: $idea on $task with $budget")
     (root / "world").mkdir()
     return root
-
-
-def test_loads_the_bundled_shorts_pack() -> None:
-    """The repo's own example pack is valid and structurally complete."""
-    pack = load_task(REPO_ROOT / "tasks" / "shorts")
-    assert pack.name == "shorts"
-    assert pack.world.is_dir()
-    assert [command.name for command in pack.gate] == ["episode"]
-    assert "episodes/race/plan.yaml" in [artifact.path for artifact in pack.artifacts]
 
 
 def test_brief_renders_placeholders(tmp_path: Path) -> None:

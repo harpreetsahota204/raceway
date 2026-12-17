@@ -5,7 +5,7 @@ the results honest. They are instructions, not suggestions.
 
 ## Before anything
 
-- Run `uv run raceway doctor --task shorts` first. Fix what it reports (usually
+- Run `uv run raceway doctor --task <pack>` first. Fix what it reports (usually
   `nexus claude on`, or a model id not registered with
   `nexus claude on --model <id>`) before proposing a run.
 - `doctor` never spends. Everything else in this file is about `raceway run`,
@@ -16,8 +16,7 @@ the results honest. They are instructions, not suggestions.
 - Never run `raceway run` without the user's explicit go-ahead for *this* run:
   the idea, the models and the budget. `--yes` exists so a typo or an
   unattended agent can't start spend by accident; do not treat it as consent.
-- Default to the smallest useful budget ($1–2 per lane) and the bundled
-  `shorts` task, which spends nothing beyond the models' tokens.
+- Default to the smallest useful budget ($1–2 per lane).
 - Quote the plan back before running: models, per-lane budget, total.
 - Ctrl-C aborts cleanly; so does `kill <pid>` on the harness — lanes are killed
   within a second and marked `aborted`. Never leave a race running unattended
@@ -36,11 +35,11 @@ the results honest. They are instructions, not suggestions.
 
 ## Working on the repo
 
-- The engine (`raceway/`) is task-agnostic. Anything about episodes, word
-  counts or the demo series belongs in `tasks/shorts/`, never in `raceway/`.
+- The engine (`raceway/`) is task-agnostic. Task packs live outside this repo
+  (passed to `--task` by name under `tasks/` or by path), never in `raceway/`.
 - A new task pack needs: `task.yaml`, `brief.md`, `world/`, at least one gate
   command and one artifact. Test it by seeding a workspace and running its gate
-  (see `tests/test_shorts_task.py`) — the gate must be passable and failable.
+  (see `tests/packs/demo/`) — the gate must be passable and failable.
 - Gates run harness-side with `$RACEWAY_TASK` set; never seed the gate or the
   brief into the lane's workspace, where the model could edit them.
 - After each turn: `uv run pytest` and `uv run ruff check raceway/ tests/ tasks/`.
@@ -49,7 +48,7 @@ the results honest. They are instructions, not suggestions.
 
 ```
 raceway/            the engine: lanes, watchdog, meter, sandbox, compare page
-tasks/<name>/       task packs: brief, world, gate, artifacts
+tasks/              optional home for task packs (brief, world, gate, artifacts)
 runs/               race outputs; gitignored, safe to delete when cold
 tests/packs/demo/   a minimal pack the engine tests use
 ```
