@@ -95,7 +95,7 @@ engine code changes. `tests/packs/demo/` is the minimal pack the engine tests
 use; copy its shape.
 
 A full reference pack lives in the companion repo
-[**ainimated**](https://github.com/harpretsahota204/ainimated) — a code-drawn
+[**ainimated**](https://github.com/harpreetsahota204/ainimated) — a code-drawn
 pixel-art short film pipeline. Clone both repos side by side and race models on
 directing an episode:
 
