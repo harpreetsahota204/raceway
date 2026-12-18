@@ -94,6 +94,17 @@ To race models on your own task: write a folder with `task.yaml`, `brief.md`,
 engine code changes. `tests/packs/demo/` is the minimal pack the engine tests
 use; copy its shape.
 
+A full reference pack lives in the companion repo
+[**ainimated**](https://github.com/harpretsahota204/ainimated) — a code-drawn
+pixel-art short film pipeline. Clone both repos side by side and race models on
+directing an episode:
+
+```bash
+uv run raceway run "a clockmaker who races the sunset" \
+  --task ../ainimated/raceway-pack/shorts \
+  --models 'kimi-latest[1m],glm-latest[1m]' --budget 2 --yes
+```
+
 `artifacts` entries are plain workspace-relative paths or `{path, as}`
 mappings. A plain path is rendered by extension (`.mp4`/`.webm`/`.mov` as a
 video player, `.png`/`.jpg`/`.gif`/`.svg`/… as an image, `.wav`/`.mp3`/… as
